@@ -149,17 +149,20 @@ nav a.admin-link {
     border: 1px solid #ffffff55;
     background: #ffffff12;
     border-radius: 50%;
-    display: grid;
-    place-items: center;
-    font-size: 120px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 95px;
+    line-height: 1;
     color: #d9edff
 }
 
 .hero-symbol small {
-    font-size: 12px;
-    display: block;
-    grid-column: 1;
-    margin-top: -45px
+    font-size: 12.5px;
+    margin-top: 12px;
+    letter-spacing: .3px;
+    color: #e0edf7
 }
 
 .btn {
