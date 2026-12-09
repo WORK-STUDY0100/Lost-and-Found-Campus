@@ -1,5 +1,7 @@
 <?php
 require_once __DIR__ . "/php/functions.php";
+require_once __DIR__ . "/php/mailer.php";
+
 if (isLoggedIn()) { header("Location: profile.php"); exit; }
 $error = "";
 
@@ -21,23 +23,33 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     } elseif ($password !== $confirm) {
         $error = "Passwords do not match.";
     } else {
-        $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ?");
+        $stmt = $pdo->prepare("SELECT id, is_verified FROM users WHERE email = ?");
         $stmt->execute([$email]);
-        if ($stmt->fetch()) {
+        $existing = $stmt->fetch();
+
+        if ($existing && (int)$existing["is_verified"] === 1) {
             $error = "This Gmail address is already registered.";
         } else {
             $hash = password_hash($password, PASSWORD_DEFAULT);
-            $stmt = $pdo->prepare("INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'user')");
-            $stmt->execute([$name, $email, $hash]);
-            loginUser([
-                "id" => $pdo->lastInsertId(),
-                "name" => $name,
-                "email" => $email,
-                "role" => "user"
-            ]);
-            setFlash("success", "Welcome! Your account has been created.");
-            header("Location: profile.php");
-            exit;
+            $otp = (string)random_int(100000, 999999);
+            $expires = date("Y-m-d H:i:s", time() + 600);
+
+            if ($existing) {
+                $stmt = $pdo->prepare("UPDATE users SET name=?, password_hash=?, otp_code=?, otp_expires=? WHERE id=?");
+                $stmt->execute([$name, $hash, $otp, $expires, $existing["id"]]);
+            } else {
+                $stmt = $pdo->prepare("INSERT INTO users (name, email, password_hash, role, is_verified, otp_code, otp_expires) VALUES (?, ?, ?, 'user', 0, ?, ?)");
+                $stmt->execute([$name, $email, $hash, $otp, $expires]);
+            }
+
+            if (sendOtpEmail($email, $name, $otp)) {
+                $_SESSION["pending_verify_email"] = $email;
+                setFlash("success", "Verification code sent! Check your Gmail inbox (or Spam).");
+                header("Location: verify.php");
+                exit;
+            } else {
+                $error = "Could not send verification email. Make sure you entered a real Gmail and SMTP is configured.";
+            }
         }
     }
 }
@@ -45,7 +57,7 @@ $pageTitle = "Register";
 require __DIR__ . "/php/header.php";
 ?>
 <div class="auth-wrap"><div class="auth-card">
-<p class="eyebrow">JOIN THE CAMPUS</p><h1>Create your account</h1><p class="muted">Use your Gmail account to publish and manage reports.</p>
+<p class="eyebrow">JOIN THE CAMPUS</p><h1>Create your account</h1><p class="muted">We will send a verification code to your Gmail.</p>
 <?php if ($error): ?><div class="error"><?= clean($error) ?></div><?php endif; ?>
 <form method="POST" id="registerForm">
     <input type="hidden" name="csrf_token" value="<?= clean(csrfToken()) ?>">
@@ -68,7 +80,7 @@ require __DIR__ . "/php/header.php";
     <label>Confirm password</label>
     <input type="password" name="confirm_password" id="regConfirm" minlength="6" required>
     
-    <button class="btn full" type="submit">Create account</button>
+    <button class="btn full" type="submit">Send Verification Code</button>
 </form>
 <p class="auth-bottom">Already have an account? <a href="login.php">Login</a></p>
 </div></div>
