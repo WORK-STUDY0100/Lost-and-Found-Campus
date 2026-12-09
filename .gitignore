@@ -1,4 +1,6 @@
 php/config.php
+php/mailer.php
 images/uploads/*
 !images/uploads/.gitkeep
-php/mailer.php
+images/avatars/*
+!images/avatars/.gitkeep

@@ -60,4 +60,35 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         });
     }
+
+    // 4. Profile Edit & Settings Gear Toggle + Avatar Picker
+    const editBtn = document.getElementById("toggleEditProfileBtn");
+    const editPanel = document.getElementById("editProfilePanel");
+    const gearBtn = document.getElementById("toggleSettingsBtn");
+    const settingsPanel = document.getElementById("settingsPanel");
+
+    if (editBtn && editPanel) {
+        editBtn.addEventListener("click", function () {
+            editPanel.style.display = editPanel.style.display === "none" ? "block" : "none";
+            if (settingsPanel) settingsPanel.style.display = "none";
+        });
+    }
+    if (gearBtn && settingsPanel) {
+        gearBtn.addEventListener("click", function () {
+            settingsPanel.style.display = settingsPanel.style.display === "none" ? "block" : "none";
+            if (editPanel) editPanel.style.display = "none";
+        });
+    }
+
+    const avatarChoices = document.querySelectorAll(".avatar-choice");
+    const presetInput = document.getElementById("presetAvatarInput");
+    if (avatarChoices.length && presetInput) {
+        avatarChoices.forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                avatarChoices.forEach(b => b.classList.remove("selected"));
+                btn.classList.add("selected");
+                presetInput.value = btn.getAttribute("data-preset");
+            });
+        });
+    }
 });

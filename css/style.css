@@ -715,3 +715,126 @@ td a {
         padding: 20px
     }
 }
+
+/* User Pill in Navbar */
+.user-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    background: #f1f5f9;
+    padding: 5px 13px 5px 6px !important;
+    border-radius: 30px;
+    border: 1px solid #cbd5e1 !important;
+    color: var(--navy) !important
+}
+
+.user-pill:hover {
+    background: #e2e8f0
+}
+
+.user-pill img {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    object-fit: cover
+}
+
+/* Account Card, Gear Icon & Avatars */
+.account-card {
+    position: relative;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 26px;
+    margin: 24px 0 35px
+}
+
+.account-header {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap
+}
+
+.account-header h1 {
+    margin: 0;
+    font-size: 30px
+}
+
+.profile-big-avatar {
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid #fff;
+    box-shadow: 0 4px 14px #172b451f
+}
+
+.gear-btn {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    color: var(--navy);
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: .2s
+}
+
+.gear-btn:hover {
+    background: var(--navy);
+    color: #fff;
+    transform: rotate(30deg)
+}
+
+.sub-panel {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 20px;
+    margin-top: 20px
+}
+
+.sub-panel h3 {
+    margin: 0 0 12px;
+    color: var(--navy)
+}
+
+.avatar-grid {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 10px;
+    margin-top: 8px
+}
+
+.avatar-choice {
+    border: 2px solid transparent;
+    background: none;
+    padding: 2px;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: .15s
+}
+
+.avatar-choice img {
+    width: 100%;
+    display: block;
+    border-radius: 50%
+}
+
+.avatar-choice:hover,
+.avatar-choice.selected {
+    border-color: var(--blue);
+    transform: scale(1.08)
+}
+
+@media(max-width:700px) {
+    .avatar-grid {
+        grid-template-columns: repeat(5, 1fr)
+    }
+}
