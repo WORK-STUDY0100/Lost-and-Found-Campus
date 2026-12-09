@@ -1,0 +1,49 @@
+<?php
+require_once __DIR__ . "/php/functions.php";
+if (isLoggedIn()) {
+    header("Location: profile.php");
+    exit;
+}
+$error = "";
+
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    verifyCsrf();
+    $email = strtolower(trim($_POST["email"] ?? ""));
+    $password = $_POST["password"] ?? "";
+    if (!$email || !$password) {
+        $error = "Enter your email and password.";
+    } else {
+        $stmt = $pdo->prepare("SELECT id, name, email, password_hash, role FROM users WHERE email = ?");
+        $stmt->execute([$email]);
+        $user = $stmt->fetch();
+        if ($user && password_verify($password, $user["password_hash"])) {
+            loginUser($user);
+            if (isset($_POST["remember"])) createRememberToken($user["id"]);
+            setFlash("success", "Welcome back, " . $user["name"] . "!");
+            header("Location: " . (($user["role"] ?? "user") === "admin" ? "admin.php" : "profile.php"));
+            exit;
+        } else {
+            $error = "Invalid Gmail or password.";
+        }
+    }
+}
+$pageTitle = "Login";
+require __DIR__ . "/php/header.php";
+?>
+<div class="auth-wrap">
+    <div class="auth-card">
+        <p class="eyebrow">WELCOME BACK</p>
+        <h1>Login to your account</h1>
+        <p class="muted">Manage your reports and messages.</p>
+        <?php if ($error): ?><div class="error"><?= clean($error) ?></div><?php endif; ?>
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="<?= clean(csrfToken()) ?>">
+            <label>Gmail address</label><input type="email" name="email" required placeholder="example@gmail.com" value="<?= clean($_POST["email"] ?? "") ?>">
+            <label>Password</label><input type="password" name="password" required>
+            <label class="check"><input type="checkbox" name="remember"> Remember me for 30 days</label>
+            <button class="btn full" type="submit">Login</button>
+        </form>
+        <p class="auth-bottom">Don't have an account? <a href="register.php">Register</a></p>
+    </div>
+</div>
+<?php require __DIR__ . "/php/footer.php"; ?>
