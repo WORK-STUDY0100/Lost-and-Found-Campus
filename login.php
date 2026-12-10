@@ -46,7 +46,10 @@ require __DIR__ . "/php/header.php";
             <input type="hidden" name="csrf_token" value="<?= clean(csrfToken()) ?>">
             <label>Gmail address</label><input type="email" name="email" required placeholder="example@gmail.com" value="<?= clean($_POST["email"] ?? "") ?>">
             <label>Password</label><input type="password" name="password" required>
-            <label class="check"><input type="checkbox" name="remember"> Remember me for 30 days</label>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 14px;gap:10px;flex-wrap:wrap">
+                <label class="check" style="margin:0"><input type="checkbox" name="remember"> Remember me for 30 days</label>
+                <a href="forgot_password.php" style="font-size:13.5px;color:#286da8;font-weight:600">Forgot your password?</a>
+            </div>
             <button class="btn full" type="submit">Login</button>
         </form>
         <p class="auth-bottom">Don't have an account? <a href="register.php">Register</a></p>
