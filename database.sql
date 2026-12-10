@@ -1,4 +1,3 @@
-
 CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
@@ -6,13 +5,12 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash VARCHAR(255) NOT NULL,
     role ENUM('user', 'admin') NOT NULL DEFAULT 'user',
     avatar VARCHAR(255) DEFAULT NULL,
+    theme ENUM('light', 'dark') NOT NULL DEFAULT 'light',
     is_verified TINYINT(1) NOT NULL DEFAULT 0,
     otp_code VARCHAR(6) DEFAULT NULL,
     otp_expires DATETIME DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-
 
 CREATE TABLE IF NOT EXISTS items (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -29,10 +27,7 @@ CREATE TABLE IF NOT EXISTS items (
     FOREIGN KEY (user_id)
         REFERENCES users(id)
         ON DELETE CASCADE
-
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-
 
 CREATE TABLE IF NOT EXISTS remember_tokens (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -44,10 +39,7 @@ CREATE TABLE IF NOT EXISTS remember_tokens (
     FOREIGN KEY (user_id)
         REFERENCES users(id)
         ON DELETE CASCADE
-
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-
 
 CREATE TABLE IF NOT EXISTS messages (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -68,9 +60,7 @@ CREATE TABLE IF NOT EXISTS messages (
     FOREIGN KEY (receiver_id)
         REFERENCES users(id)
         ON DELETE CASCADE
-
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 
 CREATE TABLE IF NOT EXISTS reports (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -87,5 +77,4 @@ CREATE TABLE IF NOT EXISTS reports (
     FOREIGN KEY (reporter_id)
         REFERENCES users(id)
         ON DELETE CASCADE
-
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
