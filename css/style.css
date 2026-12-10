@@ -1190,3 +1190,34 @@ body.dark-theme .footer {
     border-top: 1px solid #1e293b;
     color: #64748b;
 }
+
+/* Chart Cards (Light & Dark Mode) */
+.chart-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 20px;
+}
+
+.chart-card h3 {
+    margin: 0 0 14px;
+    color: var(--navy);
+}
+
+body.dark-theme .chart-card {
+    background: #111827;
+    border-color: #1f2937;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+body.dark-theme .chart-card h3 {
+    color: #f8fafc;
+}
+
+body.dark-theme .stat-card span {
+    color: #94a3b8 !important;
+}
+
+body.dark-theme .stat-card small {
+    color: #cbd5e1 !important;
+}

@@ -55,12 +55,12 @@ require __DIR__ . "/php/header.php";
 
 <!-- الرسوم البيانية التفاعلية -->
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;margin-bottom:32px">
-    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:20px">
-        <h3 style="margin:0 0 14px;color:#172b45">Reports by Category</h3>
+    <div class="chart-card">
+        <h3>Reports by Category</h3>
         <canvas id="categoryChart" height="220"></canvas>
     </div>
-    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:20px">
-        <h3 style="margin:0 0 14px;color:#172b45">Lost vs Found & Status</h3>
+    <div class="chart-card">
+        <h3>Lost vs Found & Status</h3>
         <canvas id="statusChart" height="220"></canvas>
     </div>
 </div>
@@ -91,6 +91,11 @@ require __DIR__ . "/php/header.php";
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
 document.addEventListener("DOMContentLoaded", function () {
+    const isDark = document.body.classList.contains("dark-theme");
+    const textColor = isDark ? "#cbd5e1" : "#475569";
+    const gridColor = isDark ? "#1e293b" : "#e2e8f0";
+    const barColor  = isDark ? "#38bdf8" : "#286da8";
+
     const catLabels = <?= json_encode($catLabels) ?>;
     const catCounts = <?= json_encode($catCounts) ?>;
 
@@ -101,14 +106,17 @@ document.addEventListener("DOMContentLoaded", function () {
             datasets: [{
                 label: "Number of Items",
                 data: catCounts.length ? catCounts : [0],
-                backgroundColor: "#286da8",
+                backgroundColor: barColor,
                 borderRadius: 8
             }]
         },
         options: {
             responsive: true,
             plugins: { legend: { display: false } },
-            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+            scales: {
+                x: { ticks: { color: textColor }, grid: { color: gridColor } },
+                y: { beginAtZero: true, ticks: { precision: 0, color: textColor }, grid: { color: gridColor } }
+            }
         }
     });
 
@@ -119,12 +127,18 @@ document.addEventListener("DOMContentLoaded", function () {
             datasets: [{
                 data: [<?= $lostCount ?>, <?= $foundCount ?>, <?= $returnedCount ?>],
                 backgroundColor: ["#ef4444", "#22c55e", "#3b82f6"],
-                borderWidth: 2
+                borderColor: isDark ? "#111827" : "#ffffff",
+                borderWidth: 3
             }]
         },
         options: {
             responsive: true,
-            plugins: { legend: { position: "bottom" } }
+            plugins: {
+                legend: {
+                    position: "bottom",
+                    labels: { color: textColor, padding: 16 }
+                }
+            }
         }
     });
 });
