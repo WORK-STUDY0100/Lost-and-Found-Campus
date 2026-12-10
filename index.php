@@ -34,6 +34,7 @@ require __DIR__ . "/php/header.php";
 <?php if ($items): ?>
     <div class="grid">
         <?php foreach ($items as $item): ?>
+            <?php $isMine = isLoggedIn() && (int)$item["user_id"] === (int)$_SESSION["user_id"]; ?>
             <article class="item-card">
                 <?php if ($item["image_path"]): ?>
                     <img src="<?= clean($item["image_path"]) ?>" alt="Item photo">
@@ -41,7 +42,12 @@ require __DIR__ . "/php/header.php";
                     <div class="image-placeholder">⌕</div>
                 <?php endif; ?>
                 <div class="item-body">
-                    <span class="tag <?= $item["item_type"] === "lost" ? "lost" : "found" ?>"><?= clean(ucfirst($item["item_type"])) ?></span>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                        <span class="tag <?= $item["item_type"] === "lost" ? "lost" : "found" ?>"><?= clean(ucfirst($item["item_type"])) ?></span>
+                        <?php if ($isMine): ?>
+                            <span class="tag" style="background:#dbeafe;color:#1d4ed8;font-weight:700">Me</span>
+                        <?php endif; ?>
+                    </div>
                     <h3><?= clean($item["title"]) ?></h3>
                     <p><?= clean(mb_strimwidth($item["description"], 0, 100, "...")) ?></p>
                     <small><?= clean($item["category"]) ?> · <?= clean($item["location"]) ?></small>
