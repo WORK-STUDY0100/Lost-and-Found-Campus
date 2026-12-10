@@ -124,6 +124,7 @@ $stmt = $pdo->prepare("SELECT * FROM items WHERE user_id = ? ORDER BY created_at
 $stmt->execute([$userId]);
 $items = $stmt->fetchAll();
 
+// الرسائل الواردة (Received)
 $msgStmt = $pdo->prepare(
     "SELECT messages.*, items.title AS item_title, users.name AS sender_name, users.email AS sender_email
      FROM messages JOIN items ON items.id = messages.item_id JOIN users ON users.id = messages.sender_id
@@ -131,6 +132,15 @@ $msgStmt = $pdo->prepare(
 );
 $msgStmt->execute([$userId]);
 $inbox = $msgStmt->fetchAll();
+
+// الرسائل الصادرة (Sent)
+$sentStmt = $pdo->prepare(
+    "SELECT messages.*, items.title AS item_title, items.status AS item_status, users.name AS receiver_name, users.email AS receiver_email
+     FROM messages JOIN items ON items.id = messages.item_id JOIN users ON users.id = messages.receiver_id
+     WHERE messages.sender_id = ? ORDER BY messages.created_at DESC"
+);
+$sentStmt->execute([$userId]);
+$sentBox = $sentStmt->fetchAll();
 
 $presets = getPresetAvatars();
 $openSettings = isset($_GET["open_settings"]) || !empty($_SESSION["pw_otp_sent"]);
@@ -239,4 +249,17 @@ require __DIR__ . "/php/header.php";
 <?php else: ?>
     <div class="empty"><p>No messages received yet.</p></div>
 <?php endif; ?>
+
+<div class="section-title"><h2>Messages sent (<?= count($sentBox) ?>)</h2></div>
+<?php if ($sentBox): ?>
+    <?php foreach ($sentBox as $s): ?>
+        <div class="msg-card">
+            <small>To <b><?= clean($s["receiver_name"]) ?></b> (<?= clean($s["receiver_email"]) ?>) regarding <a href="details.php?id=<?= (int)$s["item_id"] ?>"><?= clean($s["item_title"]) ?></a> <span class="tag <?= $s["item_status"] === "returned" ? "returned" : "" ?>"><?= clean(ucfirst($s["item_status"])) ?></span> · <?= clean($s["created_at"]) ?></small>
+            <p style="margin:5px 0 0"><?= nl2br(clean($s["message"])) ?></p>
+        </div>
+    <?php endforeach; ?>
+<?php else: ?>
+    <div class="empty"><p>No messages sent yet.</p></div>
+<?php endif; ?>
+
 <?php require __DIR__ . "/php/footer.php"; ?>
