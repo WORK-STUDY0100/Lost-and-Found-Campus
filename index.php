@@ -12,7 +12,10 @@ require __DIR__ . "/php/header.php";
 ?>
 <section class="hero">
     <div>
-        <p class="eyebrow">CAMPUS LOST & FOUND</p>
+        <div class="hero-uni-pill">
+            <img src="images/benha-logo.png" alt="Benha University">
+            <span>BENHA UNIVERSITY · SHOUBRA ENGINEERING</span>
+        </div>
         <h1>Lost something?<br><span>Let's find it together.</span></h1>
         <p>Report lost belongings, share things you found, and help students reconnect with their items.</p>
         <div class="hero-buttons">
@@ -20,7 +23,13 @@ require __DIR__ . "/php/header.php";
             <a class="btn btn-outline" href="<?= isLoggedIn() ? 'report.php' : 'register.php' ?>">Report an item</a>
         </div>
     </div>
-    <div class="hero-symbol">⌕<small>Find it · Report it · Return it</small></div>
+    <div class="hero-crest-card">
+        <div class="hero-crest-ring">
+            <img src="images/benha-logo.png" alt="Benha University Crest">
+        </div>
+        <strong>Campus Lost & Found</strong>
+        <small>Find it · Report it · Return it</small>
+    </div>
 </section>
 
 <div class="section-title">

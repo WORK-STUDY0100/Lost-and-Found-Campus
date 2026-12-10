@@ -4,7 +4,9 @@ $pageTitle = $pageTitle ?? "Lost & Found";
 $currentPage = basename($_SERVER["PHP_SELF"]);
 $flash = getFlash();
 $themeClass = getUserTheme() === "dark" ? "dark-theme" : "";
-$faviconSvg = rawurlencode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#172b45"/><circle cx="28" cy="28" r="14" fill="none" stroke="#38bdf8" stroke-width="6"/><line x1="39" y1="39" x2="52" y2="52" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/></svg>');
+
+$brandSvgRaw = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="bgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="#1e3a8a"/></linearGradient><linearGradient id="lensG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#60a5fa"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#bgG)"/><polygon points="32,9 53,18 32,27 11,18" fill="#f8fafc"/><path d="M20,22.5 L20,28.5 C20,31.5 44,31.5 44,28.5 L44,22.5 L32,27.5 Z" fill="#cbd5e1"/><line x1="50" y1="19.5" x2="50" y2="28" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round"/><circle cx="50" cy="29.5" r="2.2" fill="#fbbf24"/><circle cx="29" cy="41" r="10.5" fill="none" stroke="url(#lensG)" stroke-width="4.8"/><circle cx="29" cy="41" r="5" fill="#38bdf8" fill-opacity="0.2"/><line x1="37" y1="49" x2="47" y2="57" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/></svg>';
+$faviconSvg = rawurlencode($brandSvgRaw);
 ?>
 <!DOCTYPE html>
 <html lang="en" class="<?= $themeClass ?>">
@@ -19,8 +21,29 @@ $faviconSvg = rawurlencode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0
 <body class="<?= $themeClass ?>">
 <header class="site-header">
     <a class="brand" href="index.php">
-        <svg width="24" height="24" viewBox="0 0 64 64" style="vertical-align:-4px;margin-right:6px"><rect width="64" height="64" rx="14" fill="#172b45"/><circle cx="28" cy="28" r="14" fill="none" stroke="#38bdf8" stroke-width="6"/><line x1="39" y1="39" x2="52" y2="52" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/></svg>
-        Lost <span>&</span> Found
+        <svg class="brand-logo-svg" width="32" height="32" viewBox="0 0 64 64" aria-hidden="true">
+            <defs>
+                <linearGradient id="navBgG" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#0f172a"/>
+                    <stop offset="100%" stop-color="#1e3a8a"/>
+                </linearGradient>
+                <linearGradient id="navLensG" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#38bdf8"/>
+                    <stop offset="100%" stop-color="#60a5fa"/>
+                </linearGradient>
+            </defs>
+            <rect width="64" height="64" rx="16" fill="url(#navBgG)"/>
+            <!-- قبعة التخرج -->
+            <polygon points="32,9 53,18 32,27 11,18" fill="#f8fafc"/>
+            <path d="M20,22.5 L20,28.5 C20,31.5 44,31.5 44,28.5 L44,22.5 L32,27.5 Z" fill="#cbd5e1"/>
+            <line x1="50" y1="19.5" x2="50" y2="28" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round"/>
+            <circle cx="50" cy="29.5" r="2.2" fill="#fbbf24"/>
+            <!-- عدسة البحث -->
+            <circle cx="29" cy="41" r="10.5" fill="none" stroke="url(#navLensG)" stroke-width="4.8"/>
+            <circle cx="29" cy="41" r="5" fill="#38bdf8" fill-opacity="0.2"/>
+            <line x1="37" y1="49" x2="47" y2="57" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+        <span>Lost <span class="amp">&</span> Found</span>
     </a>
     <nav>
         <a href="index.php" class="<?= $currentPage === 'index.php' ? 'active' : '' ?>">Home</a>

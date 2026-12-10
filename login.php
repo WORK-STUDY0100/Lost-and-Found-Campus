@@ -13,7 +13,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!$email || !$password) {
         $error = "Enter your email and password.";
     } else {
-        $stmt = $pdo->prepare("SELECT id, name, email, password_hash, role, is_verified, avatar FROM users WHERE email = ?");
+        $stmt = $pdo->prepare("SELECT id, name, email, password_hash, role, is_verified, avatar, theme FROM users WHERE email = ?");
         $stmt->execute([$email]);
         $user = $stmt->fetch();
         if ($user && password_verify($password, $user["password_hash"])) {
@@ -38,9 +38,14 @@ require __DIR__ . "/php/header.php";
 ?>
 <div class="auth-wrap">
     <div class="auth-card">
-        <p class="eyebrow">WELCOME BACK</p>
-        <h1>Login to your account</h1>
-        <p class="muted">Manage your reports and messages.</p>
+        <div class="auth-uni-header">
+            <img src="images/benha-logo.png" alt="Benha University Logo">
+            <div>
+                <p class="eyebrow" style="margin:0">BENHA UNIVERSITY PORTAL</p>
+                <h1>Login to your account</h1>
+            </div>
+        </div>
+        <p class="muted">Manage your campus reports and messages.</p>
         <?php if ($error): ?><div class="error"><?= clean($error) ?></div><?php endif; ?>
         <form method="POST">
             <input type="hidden" name="csrf_token" value="<?= clean(csrfToken()) ?>">
@@ -48,7 +53,7 @@ require __DIR__ . "/php/header.php";
             <label>Password</label><input type="password" name="password" required>
             <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 14px;gap:10px;flex-wrap:wrap">
                 <label class="check" style="margin:0"><input type="checkbox" name="remember"> Remember me for 30 days</label>
-                <a href="forgot_password.php" style="font-size:13.5px;color:#286da8;font-weight:600">Forgot your password?</a>
+                <a href="forgot_password.php" style="font-size:13.5px;color:var(--blue);font-weight:600">Forgot your password?</a>
             </div>
             <button class="btn full" type="submit">Login</button>
         </form>

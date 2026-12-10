@@ -57,7 +57,14 @@ $pageTitle = "Register";
 require __DIR__ . "/php/header.php";
 ?>
 <div class="auth-wrap"><div class="auth-card">
-<p class="eyebrow">JOIN THE CAMPUS</p><h1>Create your account</h1><p class="muted">We will send a verification code to your Gmail.</p>
+<div class="auth-uni-header">
+    <img src="images/benha-logo.png" alt="Benha University Logo">
+    <div>
+        <p class="eyebrow" style="margin:0">JOIN THE CAMPUS</p>
+        <h1>Create your account</h1>
+    </div>
+</div>
+<p class="muted">We will send a verification code to your Gmail.</p>
 <?php if ($error): ?><div class="error"><?= clean($error) ?></div><?php endif; ?>
 <form method="POST" id="registerForm">
     <input type="hidden" name="csrf_token" value="<?= clean(csrfToken()) ?>">
