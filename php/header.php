@@ -24,6 +24,7 @@ $faviconSvg = rawurlencode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0
     <nav>
         <a href="index.php" class="<?= $currentPage === 'index.php' ? 'active' : '' ?>">Home</a>
         <a href="items.php" class="<?= $currentPage === 'items.php' ? 'active' : '' ?>">Browse items</a>
+        <a href="dashboard.php" class="<?= $currentPage === 'dashboard.php' ? 'active' : '' ?>">Dashboard</a>
         <?php if (isLoggedIn()): ?>
             <a href="report.php" class="<?= $currentPage === 'report.php' ? 'active' : '' ?>">Report item</a>
             <a href="profile.php" class="<?= $currentPage === 'profile.php' ? 'active' : '' ?>">My profile</a>
