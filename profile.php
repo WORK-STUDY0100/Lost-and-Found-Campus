@@ -124,20 +124,28 @@ $stmt = $pdo->prepare("SELECT * FROM items WHERE user_id = ? ORDER BY created_at
 $stmt->execute([$userId]);
 $items = $stmt->fetchAll();
 
-// الرسائل الواردة (Received)
+// الرسائل الواردة (Received) مع نوع وحالة العنصر
 $msgStmt = $pdo->prepare(
-    "SELECT messages.*, items.title AS item_title, users.name AS sender_name, users.email AS sender_email
-     FROM messages JOIN items ON items.id = messages.item_id JOIN users ON users.id = messages.sender_id
-     WHERE messages.receiver_id = ? ORDER BY messages.created_at DESC"
+    "SELECT messages.*, items.title AS item_title, items.item_type AS item_type, items.status AS item_status,
+            users.name AS sender_name, users.email AS sender_email
+     FROM messages
+     JOIN items ON items.id = messages.item_id
+     JOIN users ON users.id = messages.sender_id
+     WHERE messages.receiver_id = ?
+     ORDER BY messages.created_at DESC"
 );
 $msgStmt->execute([$userId]);
 $inbox = $msgStmt->fetchAll();
 
-// الرسائل الصادرة (Sent)
+// الرسائل الصادرة (Sent) مع نوع وحالة العنصر
 $sentStmt = $pdo->prepare(
-    "SELECT messages.*, items.title AS item_title, items.status AS item_status, users.name AS receiver_name, users.email AS receiver_email
-     FROM messages JOIN items ON items.id = messages.item_id JOIN users ON users.id = messages.receiver_id
-     WHERE messages.sender_id = ? ORDER BY messages.created_at DESC"
+    "SELECT messages.*, items.title AS item_title, items.item_type AS item_type, items.status AS item_status,
+            users.name AS receiver_name, users.email AS receiver_email
+     FROM messages
+     JOIN items ON items.id = messages.item_id
+     JOIN users ON users.id = messages.receiver_id
+     WHERE messages.sender_id = ?
+     ORDER BY messages.created_at DESC"
 );
 $sentStmt->execute([$userId]);
 $sentBox = $sentStmt->fetchAll();
@@ -242,8 +250,14 @@ require __DIR__ . "/php/header.php";
 <?php if ($inbox): ?>
     <?php foreach ($inbox as $m): ?>
         <div class="msg-card">
-            <small>From <b><?= clean($m["sender_name"]) ?></b> (<?= clean($m["sender_email"]) ?>) regarding <a href="details.php?id=<?= (int)$m["item_id"] ?>"><?= clean($m["item_title"]) ?></a> · <?= clean($m["created_at"]) ?></small>
-            <p style="margin:5px 0 0"><?= nl2br(clean($m["message"])) ?></p>
+            <small>
+                From <b><?= clean($m["sender_name"]) ?></b> (<?= clean($m["sender_email"]) ?>)
+                regarding <a href="details.php?id=<?= (int)$m["item_id"] ?>"><b><?= clean($m["item_title"]) ?></b></a>
+                <span class="tag <?= clean($m["item_type"]) ?>"><?= clean(ucfirst($m["item_type"])) ?></span>
+                <span class="tag <?= $m["item_status"] === "returned" ? "returned" : clean($m["item_type"]) ?>"><?= clean(ucfirst($m["item_status"])) ?></span>
+                · <?= clean($m["created_at"]) ?>
+            </small>
+            <p style="margin:6px 0 0"><?= nl2br(clean($m["message"])) ?></p>
         </div>
     <?php endforeach; ?>
 <?php else: ?>
@@ -254,8 +268,14 @@ require __DIR__ . "/php/header.php";
 <?php if ($sentBox): ?>
     <?php foreach ($sentBox as $s): ?>
         <div class="msg-card">
-            <small>To <b><?= clean($s["receiver_name"]) ?></b> (<?= clean($s["receiver_email"]) ?>) regarding <a href="details.php?id=<?= (int)$s["item_id"] ?>"><?= clean($s["item_title"]) ?></a> <span class="tag <?= $s["item_status"] === "returned" ? "returned" : "" ?>"><?= clean(ucfirst($s["item_status"])) ?></span> · <?= clean($s["created_at"]) ?></small>
-            <p style="margin:5px 0 0"><?= nl2br(clean($s["message"])) ?></p>
+            <small>
+                To <b><?= clean($s["receiver_name"]) ?></b> (<?= clean($s["receiver_email"]) ?>)
+                regarding <a href="details.php?id=<?= (int)$s["item_id"] ?>"><b><?= clean($s["item_title"]) ?></b></a>
+                <span class="tag <?= clean($s["item_type"]) ?>"><?= clean(ucfirst($s["item_type"])) ?></span>
+                <span class="tag <?= $s["item_status"] === "returned" ? "returned" : clean($s["item_type"]) ?>"><?= clean(ucfirst($s["item_status"])) ?></span>
+                · <?= clean($s["created_at"]) ?>
+            </small>
+            <p style="margin:6px 0 0"><?= nl2br(clean($s["message"])) ?></p>
         </div>
     <?php endforeach; ?>
 <?php else: ?>
