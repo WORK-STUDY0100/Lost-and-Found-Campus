@@ -11,6 +11,9 @@ function isLoggedIn() {
 function isAdmin() {
     return isLoggedIn() && ($_SESSION["user_role"] ?? "user") === "admin";
 }
+function getUserTheme() {
+    return (isLoggedIn() && ($_SESSION["user_theme"] ?? "light") === "dark") ? "dark" : "light";
+}
 function requireLogin() {
     if (!isLoggedIn()) {
         setFlash("error", "Please login first to access this page.");
@@ -57,6 +60,7 @@ function loginUser($user) {
     $_SESSION["user_email"] = $user["email"];
     $_SESSION["user_role"] = $user["role"] ?? "user";
     $_SESSION["user_avatar"] = $user["avatar"] ?? null;
+    $_SESSION["user_theme"] = ($user["theme"] ?? "light") === "dark" ? "dark" : "light";
 }
 function createRememberToken($userId) {
     global $pdo;
@@ -88,7 +92,7 @@ function restoreRememberLogin() {
 
     if (!$token || !hash_equals($token["token_hash"], hash("sha256", $validator))) return;
 
-    $stmt = $pdo->prepare("SELECT id, name, email, role, avatar FROM users WHERE id = ?");
+    $stmt = $pdo->prepare("SELECT id, name, email, role, avatar, theme FROM users WHERE id = ?");
     $stmt->execute([$token["user_id"]]);
     $user = $stmt->fetch();
     if (!$user) return;

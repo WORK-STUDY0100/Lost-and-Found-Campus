@@ -3,10 +3,11 @@ require_once __DIR__ . "/functions.php";
 $pageTitle = $pageTitle ?? "Lost & Found";
 $currentPage = basename($_SERVER["PHP_SELF"]);
 $flash = getFlash();
+$themeClass = getUserTheme() === "dark" ? "dark-theme" : "";
 $faviconSvg = rawurlencode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#172b45"/><circle cx="28" cy="28" r="14" fill="none" stroke="#38bdf8" stroke-width="6"/><line x1="39" y1="39" x2="52" y2="52" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/></svg>');
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="<?= $themeClass ?>">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15,7 +16,7 @@ $faviconSvg = rawurlencode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0
 <link rel="stylesheet" href="css/style.css">
 <script src="js/script.js" defer></script>
 </head>
-<body>
+<body class="<?= $themeClass ?>">
 <header class="site-header">
     <a class="brand" href="index.php">
         <svg width="24" height="24" viewBox="0 0 64 64" style="vertical-align:-4px;margin-right:6px"><rect width="64" height="64" rx="14" fill="#172b45"/><circle cx="28" cy="28" r="14" fill="none" stroke="#38bdf8" stroke-width="6"/><line x1="39" y1="39" x2="52" y2="52" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/></svg>

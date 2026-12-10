@@ -34,10 +34,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         exit;
     }
 
-    // 2. تعديل الاسم والصورة أو الأفاتار
+    // 2. تعديل الاسم والصورة أو الأفاتار والثيم (Light / Dark Mode)
     if ($action === "update_profile") {
         $newName = trim($_POST["name"] ?? "");
         $selectedPreset = $_POST["preset_avatar"] ?? "";
+        $selectedTheme = ($_POST["theme"] ?? "light") === "dark" ? "dark" : "light";
         $avatarToSave = $currentUser["avatar"];
 
         if ($newName === "" || mb_strlen($newName) > 100) {
@@ -73,10 +74,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $avatarToSave = $selectedPreset;
         }
 
-        $pdo->prepare("UPDATE users SET name = ?, avatar = ? WHERE id = ?")->execute([$newName, $avatarToSave, $userId]);
+        $pdo->prepare("UPDATE users SET name = ?, avatar = ?, theme = ? WHERE id = ?")->execute([$newName, $avatarToSave, $selectedTheme, $userId]);
         $_SESSION["user_name"] = $newName;
         $_SESSION["user_avatar"] = $avatarToSave;
-        setFlash("success", "Profile updated successfully!");
+        $_SESSION["user_theme"] = $selectedTheme;
+        setFlash("success", "Profile & appearance updated successfully!");
         header("Location: profile.php");
         exit;
     }
@@ -124,7 +126,7 @@ $stmt = $pdo->prepare("SELECT * FROM items WHERE user_id = ? ORDER BY created_at
 $stmt->execute([$userId]);
 $items = $stmt->fetchAll();
 
-// الرسائل الواردة (Received) مع نوع وحالة العنصر
+// الرسائل الواردة (Received)
 $msgStmt = $pdo->prepare(
     "SELECT messages.*, items.title AS item_title, items.item_type AS item_type, items.status AS item_status,
             users.name AS sender_name, users.email AS sender_email
@@ -137,7 +139,7 @@ $msgStmt = $pdo->prepare(
 $msgStmt->execute([$userId]);
 $inbox = $msgStmt->fetchAll();
 
-// الرسائل الصادرة (Sent) مع نوع وحالة العنصر
+// الرسائل الصادرة (Sent)
 $sentStmt = $pdo->prepare(
     "SELECT messages.*, items.title AS item_title, items.item_type AS item_type, items.status AS item_status,
             users.name AS receiver_name, users.email AS receiver_email
@@ -151,6 +153,7 @@ $sentStmt->execute([$userId]);
 $sentBox = $sentStmt->fetchAll();
 
 $presets = getPresetAvatars();
+$activeTheme = ($currentUser["theme"] ?? "light") === "dark" ? "dark" : "light";
 $openSettings = isset($_GET["open_settings"]) || !empty($_SESSION["pw_otp_sent"]);
 $pageTitle = "My Profile";
 require __DIR__ . "/php/header.php";
@@ -171,7 +174,7 @@ require __DIR__ . "/php/header.php";
         </div>
     </div>
 
-    <!-- قسم تعديل البروفايل واختيار الأفاتار -->
+    <!-- قسم تعديل البروفايل واختيار الأفاتار والثيم -->
     <div id="editProfilePanel" class="sub-panel" style="display:none">
         <h3>Edit Your Profile</h3>
         <form method="POST" enctype="multipart/form-data">
@@ -181,6 +184,26 @@ require __DIR__ . "/php/header.php";
 
             <label>Display Name</label>
             <input name="name" maxlength="100" required value="<?= clean($currentUser["name"]) ?>">
+
+            <label>Appearance Theme (Saved to Your Account)</label>
+            <div class="theme-picker">
+                <label class="theme-option <?= $activeTheme === 'light' ? 'active' : '' ?>" onclick="previewTheme('light', this)">
+                    <input type="radio" name="theme" value="light" <?= $activeTheme === 'light' ? 'checked' : '' ?>>
+                    <span class="theme-swatch light-swatch">☀️</span>
+                    <div>
+                        <strong>Light Mode</strong>
+                        <small>Clean bright campus look</small>
+                    </div>
+                </label>
+                <label class="theme-option <?= $activeTheme === 'dark' ? 'active' : '' ?>" onclick="previewTheme('dark', this)">
+                    <input type="radio" name="theme" value="dark" <?= $activeTheme === 'dark' ? 'checked' : '' ?>>
+                    <span class="theme-swatch dark-swatch">🌙</span>
+                    <div>
+                        <strong>Dark Mode</strong>
+                        <small>Sleek obsidian & neon sky</small>
+                    </div>
+                </label>
+            </div>
 
             <label>Upload Custom Photo (JPG, PNG, WEBP - Max 1.5 MB)</label>
             <input type="file" name="custom_avatar" accept="image/jpeg,image/png,image/webp">
@@ -194,7 +217,7 @@ require __DIR__ . "/php/header.php";
                 <?php endforeach; ?>
             </div>
 
-            <button class="btn" type="submit" style="margin-top:14px">Save Profile</button>
+            <button class="btn" type="submit" style="margin-top:16px">Save Profile</button>
         </form>
     </div>
 
@@ -220,7 +243,7 @@ require __DIR__ . "/php/header.php";
             </form>
         </div>
 
-        <hr style="border:0;border-top:1px solid #e2e8f0;margin:18px 0">
+        <hr class="theme-divider">
         <a class="btn btn-danger" href="logout.php">Logout from Account</a>
     </div>
 </section>
@@ -281,5 +304,19 @@ require __DIR__ . "/php/header.php";
 <?php else: ?>
     <div class="empty"><p>No messages sent yet.</p></div>
 <?php endif; ?>
+
+<script>
+function previewTheme(mode, el) {
+    document.querySelectorAll('.theme-option').forEach(opt => opt.classList.remove('active'));
+    el.classList.add('active');
+    if (mode === 'dark') {
+        document.documentElement.classList.add('dark-theme');
+        document.body.classList.add('dark-theme');
+    } else {
+        document.documentElement.classList.remove('dark-theme');
+        document.body.classList.remove('dark-theme');
+    }
+}
+</script>
 
 <?php require __DIR__ . "/php/footer.php"; ?>
