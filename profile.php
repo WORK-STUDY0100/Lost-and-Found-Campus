@@ -1,4 +1,5 @@
 <?php
+// profile.php - my reports, received/sent messages, edit profile (name, avatar, theme) and change password
 require_once __DIR__ . "/php/functions.php";
 require_once __DIR__ . "/php/mailer.php";
 requireLogin();
@@ -12,7 +13,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     verifyCsrf();
     $action = $_POST["action"] ?? "";
 
-    // 1. إدارة الإعلانات (Returned / Delete)
+    // 1) manage my own reports: mark as returned / delete
     $id = filter_input(INPUT_POST, "item_id", FILTER_VALIDATE_INT);
     if ($id && in_array($action, ["returned", "delete"], true)) {
         $stmt = $pdo->prepare("SELECT id, image_path FROM items WHERE id = ? AND user_id = ?");
@@ -24,9 +25,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 setFlash("success", "Item marked as returned!");
             } else {
                 $pdo->prepare("DELETE FROM items WHERE id = ? AND user_id = ?")->execute([$id, $userId]);
-                if ($ownedItem["image_path"] && is_file(__DIR__ . "/" . $ownedItem["image_path"])) {
-                    @unlink(__DIR__ . "/" . $ownedItem["image_path"]);
-                }
+                deleteImageFile($ownedItem["image_path"]);
                 setFlash("success", "Report deleted permanently.");
             }
         }
@@ -34,47 +33,35 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         exit;
     }
 
-    // 2. تعديل الاسم والصورة أو الأفاتار والثيم (Light / Dark Mode)
+    // 2) edit name, photo/avatar and theme (light / dark)
     if ($action === "update_profile") {
-        $newName = trim($_POST["name"] ?? "");
+        $newName = cleanSingleLine($_POST["name"] ?? "");     // one line only (the name is also used in emails)
         $selectedPreset = $_POST["preset_avatar"] ?? "";
         $selectedTheme = ($_POST["theme"] ?? "light") === "dark" ? "dark" : "light";
         $avatarToSave = $currentUser["avatar"];
 
-        if ($newName === "" || mb_strlen($newName) > 100) {
-            setFlash("error", "Please enter a valid name.");
+        if ($newName === "" || mb_strlen($newName) > MAX_NAME_LEN) {
+            setFlash("error", "Please enter a valid name (1 to " . MAX_NAME_LEN . " characters).");
             header("Location: profile.php");
             exit;
         }
 
-        // فحص رفع صورة شخصية
+        $oldAvatarFile = ($avatarToSave && strpos($avatarToSave, "images/avatars/") === 0) ? $avatarToSave : null;
+
         if (isset($_FILES["custom_avatar"]) && $_FILES["custom_avatar"]["error"] !== UPLOAD_ERR_NO_FILE) {
-            $file = $_FILES["custom_avatar"];
-            $info = ($file["error"] === UPLOAD_ERR_OK && is_uploaded_file($file["tmp_name"])) ? @getimagesize($file["tmp_name"]) : false;
-            $mime = $info ? $info["mime"] : "";
-            $allowed = ["image/jpeg" => "jpg", "image/png" => "png", "image/webp" => "webp"];
-            if ($file["error"] !== UPLOAD_ERR_OK || !isset($allowed[$mime]) || $file["size"] > 1.5 * 1024 * 1024) {
-                setFlash("error", "Avatar image must be JPG, PNG or WEBP under 1.5 MB.");
+            [$savedPath, $uploadError] = saveUploadedImage($_FILES["custom_avatar"], "images/avatars", (int)(1.5 * 1024 * 1024), "av_" . $userId . "_");
+            if ($uploadError) {
+                setFlash("error", $uploadError);
                 header("Location: profile.php");
                 exit;
             }
-            $folder = __DIR__ . "/images/avatars/";
-            if (!is_dir($folder)) @mkdir($folder, 0755, true);
-            $fileName = "av_" . $userId . "_" . bin2hex(random_bytes(8)) . "." . $allowed[$mime];
-            if (move_uploaded_file($file["tmp_name"], $folder . $fileName)) {
-                if ($avatarToSave && str_starts_with($avatarToSave, "images/avatars/") && is_file(__DIR__ . "/" . $avatarToSave)) {
-                    @unlink(__DIR__ . "/" . $avatarToSave);
-                }
-                $avatarToSave = "images/avatars/" . $fileName;
-            }
+            $avatarToSave = $savedPath;
         } elseif ($selectedPreset !== "" && isset(getPresetAvatars()[$selectedPreset])) {
-            if ($avatarToSave && str_starts_with($avatarToSave, "images/avatars/") && is_file(__DIR__ . "/" . $avatarToSave)) {
-                @unlink(__DIR__ . "/" . $avatarToSave);
-            }
             $avatarToSave = $selectedPreset;
         }
 
         $pdo->prepare("UPDATE users SET name = ?, avatar = ?, theme = ? WHERE id = ?")->execute([$newName, $avatarToSave, $selectedTheme, $userId]);
+        if ($oldAvatarFile && $oldAvatarFile !== $avatarToSave) deleteImageFile($oldAvatarFile);   // remove the old file only after the update worked
         $_SESSION["user_name"] = $newName;
         $_SESSION["user_avatar"] = $avatarToSave;
         $_SESSION["user_theme"] = $selectedTheme;
@@ -83,41 +70,48 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         exit;
     }
 
-    // 3. إرسال كود OTP لتغيير الباسورد
+    // 3) send a 6-digit code to my Gmail (needed to change the password)
     if ($action === "send_pw_otp") {
-        $otp = (string)random_int(100000, 999999);
-        $expires = date("Y-m-d H:i:s", time() + 600);
-        $pdo->prepare("UPDATE users SET otp_code = ?, otp_expires = ? WHERE id = ?")->execute([$otp, $expires, $userId]);
-
-        if (sendOtpEmail($currentUser["email"], $currentUser["name"], $otp)) {
-            $_SESSION["pw_otp_sent"] = true;
-            setFlash("success", "Verification code sent to " . $currentUser["email"]);
+        $wait = otpCooldownLeft($currentUser["otp_sent_at"]);
+        if ($wait > 0) {
+            setFlash("error", "Please wait $wait seconds before requesting another code.");
         } else {
-            setFlash("error", "Could not send verification email. Check SMTP settings.");
+            $otp = createOtp($userId);
+            if (sendOtpEmail($currentUser["email"], $currentUser["name"], $otp)) {
+                $_SESSION["pw_otp_sent"] = true;
+                setFlash("success", DEMO_SHOW_OTP ? "Code created. It is shown below." : "Verification code sent to " . $currentUser["email"]);
+            } else {
+                setFlash("error", "Could not send the verification email. Check the SMTP settings.");
+            }
         }
         header("Location: profile.php?open_settings=1");
         exit;
     }
 
-    // 4. تأكيد الكود وتغيير الباسورد
     if ($action === "change_password") {
         $code = trim($_POST["otp_code"] ?? "");
         $newPass = $_POST["new_password"] ?? "";
-        if ($code === "" || $code !== $currentUser["otp_code"] || strtotime($currentUser["otp_expires"]) < time()) {
-            setFlash("error", "Invalid or expired verification code.");
-            header("Location: profile.php?open_settings=1");
-            exit;
+
+        if (!preg_match('/^\d{6}$/', $code)) {
+            setFlash("error", "The code must be exactly 6 digits.");
+        } elseif (($problem = passwordProblem($newPass)) !== "") {
+            setFlash("error", $problem);
+        } else {
+            $result = checkOtp($currentUser, $code);     // max 5 wrong tries per code
+            if ($result !== "ok") {
+                setFlash("error", otpErrorText($result, $currentUser));
+            } else {
+                $hash = password_hash($newPass, PASSWORD_DEFAULT);
+                $pdo->prepare("UPDATE users SET password_hash = ? WHERE id = ?")->execute([$hash, $userId]);
+                clearOtp($userId);
+                deleteRememberTokens($userId);           // other devices must log in again
+                unset($_SESSION["pw_otp_sent"]);
+                setFlash("success", "Password changed successfully!");
+                header("Location: profile.php");
+                exit;
+            }
         }
-        if (strlen($newPass) < 6 || !preg_match('/[A-Za-z]/', $newPass) || !preg_match('/[0-9]/', $newPass)) {
-            setFlash("error", "New password must be at least 6 characters with letters and numbers.");
-            header("Location: profile.php?open_settings=1");
-            exit;
-        }
-        $hash = password_hash($newPass, PASSWORD_DEFAULT);
-        $pdo->prepare("UPDATE users SET password_hash = ?, otp_code = NULL, otp_expires = NULL WHERE id = ?")->execute([$hash, $userId]);
-        unset($_SESSION["pw_otp_sent"]);
-        setFlash("success", "Password changed successfully!");
-        header("Location: profile.php");
+        header("Location: profile.php?open_settings=1");
         exit;
     }
 }
@@ -126,7 +120,7 @@ $stmt = $pdo->prepare("SELECT * FROM items WHERE user_id = ? ORDER BY created_at
 $stmt->execute([$userId]);
 $items = $stmt->fetchAll();
 
-// الرسائل الواردة (Received)
+// messages I received
 $msgStmt = $pdo->prepare(
     "SELECT messages.*, items.title AS item_title, items.item_type AS item_type, items.status AS item_status,
             users.name AS sender_name, users.email AS sender_email
@@ -139,7 +133,7 @@ $msgStmt = $pdo->prepare(
 $msgStmt->execute([$userId]);
 $inbox = $msgStmt->fetchAll();
 
-// الرسائل الصادرة (Sent)
+// messages I sent
 $sentStmt = $pdo->prepare(
     "SELECT messages.*, items.title AS item_title, items.item_type AS item_type, items.status AS item_status,
             users.name AS receiver_name, users.email AS receiver_email
@@ -156,6 +150,7 @@ $presets = getPresetAvatars();
 $activeTheme = ($currentUser["theme"] ?? "light") === "dark" ? "dark" : "light";
 $openSettings = isset($_GET["open_settings"]) || !empty($_SESSION["pw_otp_sent"]);
 $pageTitle = "My Profile";
+$extraScripts = ["profile"];
 require __DIR__ . "/php/header.php";
 ?>
 
@@ -169,25 +164,25 @@ require __DIR__ . "/php/header.php";
         <div>
             <p class="eyebrow">YOUR ACCOUNT</p>
             <h1>Hello, <?= clean($currentUser["name"]) ?></h1>
-            <p class="muted" style="margin:2px 0 10px"><?= clean($currentUser["email"]) ?></p>
-            <button type="button" class="btn btn-soft" id="toggleEditProfileBtn" style="padding:8px 14px;font-size:13px">Edit Your Profile</button>
+            <p class="muted"><?= clean($currentUser["email"]) ?></p>
+            <button type="button" class="btn btn-soft btn-small" id="toggleEditProfileBtn">Edit Your Profile</button>
         </div>
     </div>
 
-    <!-- قسم تعديل البروفايل واختيار الأفاتار والثيم -->
-    <div id="editProfilePanel" class="sub-panel" style="display:none">
+    <!-- edit profile: name, theme, photo or one of the 20 avatars -->
+    <div id="editProfilePanel" class="sub-panel is-hidden">
         <h3>Edit Your Profile</h3>
-        <form method="POST" enctype="multipart/form-data">
+        <form method="POST" enctype="multipart/form-data" novalidate data-validate>
             <input type="hidden" name="csrf_token" value="<?= clean(csrfToken()) ?>">
             <input type="hidden" name="action" value="update_profile">
             <input type="hidden" name="preset_avatar" id="presetAvatarInput" value="">
 
-            <label>Display Name</label>
-            <input name="name" maxlength="100" required value="<?= clean($currentUser["name"]) ?>">
+            <label for="profName">Display Name</label>
+            <input id="profName" name="name" maxlength="100" required data-label="Display name" value="<?= clean($currentUser["name"]) ?>">
 
             <label>Appearance Theme (Saved to Your Account)</label>
             <div class="theme-picker">
-                <label class="theme-option <?= $activeTheme === 'light' ? 'active' : '' ?>" onclick="previewTheme('light', this)">
+                <label class="theme-option <?= $activeTheme === 'light' ? 'active' : '' ?>" data-theme-option="light">
                     <input type="radio" name="theme" value="light" <?= $activeTheme === 'light' ? 'checked' : '' ?>>
                     <span class="theme-swatch light-swatch">☀️</span>
                     <div>
@@ -195,7 +190,7 @@ require __DIR__ . "/php/header.php";
                         <small>Clean bright campus look</small>
                     </div>
                 </label>
-                <label class="theme-option <?= $activeTheme === 'dark' ? 'active' : '' ?>" onclick="previewTheme('dark', this)">
+                <label class="theme-option <?= $activeTheme === 'dark' ? 'active' : '' ?>" data-theme-option="dark">
                     <input type="radio" name="theme" value="dark" <?= $activeTheme === 'dark' ? 'checked' : '' ?>>
                     <span class="theme-swatch dark-swatch">🌙</span>
                     <div>
@@ -205,8 +200,9 @@ require __DIR__ . "/php/header.php";
                 </label>
             </div>
 
-            <label>Upload Custom Photo (JPG, PNG, WEBP - Max 1.5 MB)</label>
-            <input type="file" name="custom_avatar" accept="image/jpeg,image/png,image/webp">
+            <label for="profPhoto">Upload Custom Photo (JPG, PNG, WEBP - Max 1.5 MB)</label>
+            <input type="file" id="profPhoto" name="custom_avatar" accept="image/jpeg,image/png,image/webp" data-max-size="1572864" data-preview="#avatarPreview" data-label="Photo">
+            <img id="avatarPreview" class="image-preview avatar-preview is-hidden" alt="Selected photo preview">
 
             <label>Or Choose an Avatar (20 Styles)</label>
             <div class="avatar-grid">
@@ -217,29 +213,29 @@ require __DIR__ . "/php/header.php";
                 <?php endforeach; ?>
             </div>
 
-            <button class="btn" type="submit" style="margin-top:16px">Save Profile</button>
+            <button class="btn mt-16" type="submit">Save Profile</button>
         </form>
     </div>
 
-    <!-- قسم الإعدادات (الترس): تغيير الباسورد بـ OTP + تسجيل الخروج -->
-    <div id="settingsPanel" class="sub-panel" style="display:<?= $openSettings ? 'block' : 'none' ?>">
+    <!-- settings (gear): change password with a Gmail code + logout -->
+    <div id="settingsPanel" class="sub-panel <?= $openSettings ? '' : 'is-hidden' ?>">
         <h3>Account Settings</h3>
         <div class="settings-box">
-            <p style="margin:0 0 8px;font-weight:700">Change Password (Protected by Gmail OTP)</p>
-            <form method="POST" style="margin-bottom:12px">
+            <p>Change Password (protected by a Gmail code)</p>
+            <form method="POST" class="mb-12">
                 <input type="hidden" name="csrf_token" value="<?= clean(csrfToken()) ?>">
                 <input type="hidden" name="action" value="send_pw_otp">
                 <button class="btn btn-soft" type="submit">Send Verification Code to My Gmail</button>
             </form>
 
-            <form method="POST">
+            <form method="POST" novalidate data-validate>
                 <input type="hidden" name="csrf_token" value="<?= clean(csrfToken()) ?>">
                 <input type="hidden" name="action" value="change_password">
-                <label>6-Digit Code from Gmail</label>
-                <input type="text" name="otp_code" maxlength="6" pattern="\d{6}" required placeholder="123456">
-                <label>New Password (letters & numbers, 6+ chars)</label>
-                <input type="password" name="new_password" minlength="6" required placeholder="e.g. omar2026">
-                <button class="btn" type="submit" style="margin-top:10px">Verify & Update Password</button>
+                <label for="pwCode">6-Digit Code from Gmail</label>
+                <input type="text" id="pwCode" class="otp-input" name="otp_code" maxlength="6" inputmode="numeric" autocomplete="one-time-code" required data-otp data-label="Verification code" placeholder="123456">
+                <label for="pwNew">New Password (letters &amp; numbers, 8+ characters)</label>
+                <input type="password" id="pwNew" name="new_password" maxlength="72" required data-password data-label="New password" placeholder="e.g. omar2026">
+                <button class="btn mt-10" type="submit">Verify &amp; Update Password</button>
             </form>
         </div>
 
@@ -280,7 +276,7 @@ require __DIR__ . "/php/header.php";
                 <span class="tag <?= $m["item_status"] === "returned" ? "returned" : clean($m["item_type"]) ?>"><?= clean(ucfirst($m["item_status"])) ?></span>
                 · <?= clean($m["created_at"]) ?>
             </small>
-            <p style="margin:6px 0 0"><?= nl2br(clean($m["message"])) ?></p>
+            <p class="msg-text"><?= nl2br(clean($m["message"])) ?></p>
         </div>
     <?php endforeach; ?>
 <?php else: ?>
@@ -298,25 +294,11 @@ require __DIR__ . "/php/header.php";
                 <span class="tag <?= $s["item_status"] === "returned" ? "returned" : clean($s["item_type"]) ?>"><?= clean(ucfirst($s["item_status"])) ?></span>
                 · <?= clean($s["created_at"]) ?>
             </small>
-            <p style="margin:6px 0 0"><?= nl2br(clean($s["message"])) ?></p>
+            <p class="msg-text"><?= nl2br(clean($s["message"])) ?></p>
         </div>
     <?php endforeach; ?>
 <?php else: ?>
     <div class="empty"><p>No messages sent yet.</p></div>
 <?php endif; ?>
-
-<script>
-function previewTheme(mode, el) {
-    document.querySelectorAll('.theme-option').forEach(opt => opt.classList.remove('active'));
-    el.classList.add('active');
-    if (mode === 'dark') {
-        document.documentElement.classList.add('dark-theme');
-        document.body.classList.add('dark-theme');
-    } else {
-        document.documentElement.classList.remove('dark-theme');
-        document.body.classList.remove('dark-theme');
-    }
-}
-</script>
 
 <?php require __DIR__ . "/php/footer.php"; ?>

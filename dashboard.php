@@ -1,72 +1,89 @@
 <?php
+// dashboard.php - public statistics page (numbers from the database, charts drawn by js/dashboard.js)
 require_once __DIR__ . "/php/functions.php";
 
-// 1. الإحصائيات العامة
+// 1) totals (COUNT queries)
 $totalUsers    = (int)$pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
 $totalItems    = (int)$pdo->query("SELECT COUNT(*) FROM items")->fetchColumn();
-$lostCount     = (int)$pdo->query("SELECT COUNT(*) FROM items WHERE item_type = 'lost'")->fetchColumn();
-$foundCount    = (int)$pdo->query("SELECT COUNT(*) FROM items WHERE item_type = 'found'")->fetchColumn();
 $returnedCount = (int)$pdo->query("SELECT COUNT(*) FROM items WHERE status = 'returned'")->fetchColumn();
-$activeCount   = max(0, $totalItems - $returnedCount);
+// "active" lost / found only, so the three numbers (lost + found + returned) add up to the total
+$lostCount     = (int)$pdo->query("SELECT COUNT(*) FROM items WHERE item_type = 'lost' AND status = 'active'")->fetchColumn();
+$foundCount    = (int)$pdo->query("SELECT COUNT(*) FROM items WHERE item_type = 'found' AND status = 'active'")->fetchColumn();
 $recoveryRate  = $totalItems > 0 ? round(($returnedCount / $totalItems) * 100) : 0;
 
-// 2. توزيع التصنيفات (Categories)
-$catStmt = $pdo->query("SELECT category, COUNT(*) AS cnt FROM items GROUP BY category ORDER BY cnt DESC");
-$catLabels = [];
-$catCounts = [];
-foreach ($catStmt->fetchAll() as $row) {
-    $catLabels[] = $row["category"];
-    $catCounts[] = (int)$row["cnt"];
-}
+// 2) reports per category
+$categories = $pdo->query("SELECT category, COUNT(*) AS cnt FROM items GROUP BY category ORDER BY cnt DESC")->fetchAll();
 
-// 3. أحدث 5 بلاغات
+// 3) newest 5 reports
 $recentItems = $pdo->query("SELECT id, title, category, item_type, status, location, created_at FROM items ORDER BY created_at DESC LIMIT 5")->fetchAll();
 
 $pageTitle = "Campus Analytics Dashboard";
+$extraScripts = ["dashboard"];
 require __DIR__ . "/php/header.php";
 ?>
 
 <section class="page-heading">
     <p class="eyebrow">LIVE ANALYTICS</p>
-    <h1>Campus Lost & Found Dashboard</h1>
+    <h1>Campus Lost &amp; Found Dashboard</h1>
     <p>Real-time statistics of reported items, recovery rate, and category breakdown across the campus.</p>
 </section>
 
-<!-- بطاقات الأرقام الرئيسية -->
-<div class="stats-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin-bottom:28px">
-    <div class="stat-card" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:20px">
-        <span style="font-size:13px;color:#64748b;font-weight:600">TOTAL REPORTS</span>
-        <h2 style="margin:6px 0 0;font-size:32px;color:#172b45"><?= $totalItems ?></h2>
+<!-- main numbers -->
+<div class="stats-grid">
+    <div class="stat-card stat-total">
+        <span class="stat-label">Total reports</span>
+        <p class="stat-number" data-count="<?= $totalItems ?>"><?= $totalItems ?></p>
     </div>
-    <div class="stat-card" style="background:#fef2f2;border:1px solid #fecaca;border-radius:14px;padding:20px">
-        <span style="font-size:13px;color:#b91c1c;font-weight:600">LOST ITEMS</span>
-        <h2 style="margin:6px 0 0;font-size:32px;color:#dc2626"><?= $lostCount ?></h2>
+    <div class="stat-card stat-lost">
+        <span class="stat-label">Lost (still active)</span>
+        <p class="stat-number" data-count="<?= $lostCount ?>"><?= $lostCount ?></p>
     </div>
-    <div class="stat-card" style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:14px;padding:20px">
-        <span style="font-size:13px;color:#15803d;font-weight:600">FOUND ITEMS</span>
-        <h2 style="margin:6px 0 0;font-size:32px;color:#16a34a"><?= $foundCount ?></h2>
+    <div class="stat-card stat-found">
+        <span class="stat-label">Found (still active)</span>
+        <p class="stat-number" data-count="<?= $foundCount ?>"><?= $foundCount ?></p>
     </div>
-    <div class="stat-card" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:14px;padding:20px">
-        <span style="font-size:13px;color:#1d4ed8;font-weight:600">RECOVERY RATE</span>
-        <h2 style="margin:6px 0 0;font-size:32px;color:#2563eb"><?= $recoveryRate ?>%</h2>
-        <small style="color:#475569"><?= $returnedCount ?> returned · <?= $totalUsers ?> students</small>
-    </div>
-</div>
-
-<!-- الرسوم البيانية التفاعلية -->
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;margin-bottom:32px">
-    <div class="chart-card">
-        <h3>Reports by Category</h3>
-        <canvas id="categoryChart" height="220"></canvas>
-    </div>
-    <div class="chart-card">
-        <h3>Lost vs Found & Status</h3>
-        <canvas id="statusChart" height="220"></canvas>
+    <div class="stat-card stat-returned">
+        <span class="stat-label">Recovery rate</span>
+        <p class="stat-number" data-count="<?= $recoveryRate ?>" data-suffix="%"><?= $recoveryRate ?>%</p>
+        <small class="stat-note"><?= $returnedCount ?> returned · <?= $totalUsers ?> students</small>
     </div>
 </div>
 
-<!-- جدول أحدث النشاطات -->
-<div class="section-title"><h2>Recent Campus Activity</h2><a class="btn btn-soft" href="items.php">View all items</a></div>
+<!-- charts (plain HTML + CSS, js/dashboard.js only sets the sizes and colours) -->
+<div class="chart-row">
+    <div class="chart-card">
+        <h3>Reports by category</h3>
+        <?php if ($categories): ?>
+            <ul class="bar-chart" id="categoryChart">
+                <?php foreach ($categories as $row): ?>
+                    <li data-value="<?= (int)$row["cnt"] ?>">
+                        <span class="bar-label"><?= clean($row["category"]) ?></span>
+                        <span class="bar-track"><span class="bar-fill"></span></span>
+                        <span class="bar-value"><?= (int)$row["cnt"] ?></span>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php else: ?>
+            <p class="muted">No data yet.</p>
+        <?php endif; ?>
+    </div>
+    <div class="chart-card">
+        <h3>Lost vs found vs returned</h3>
+        <div class="donut-wrap">
+            <div class="donut" id="statusDonut" data-values="<?= $lostCount ?>,<?= $foundCount ?>,<?= $returnedCount ?>" data-colors="#ef4444,#22c55e,#3b82f6" role="img" aria-label="Donut chart of lost, found and returned reports">
+                <div class="donut-center"><strong><?= $totalItems ?></strong><small>reports</small></div>
+            </div>
+            <ul class="legend">
+                <li><span class="dot dot-lost"></span> Lost <b><?= $lostCount ?></b></li>
+                <li><span class="dot dot-found"></span> Found <b><?= $foundCount ?></b></li>
+                <li><span class="dot dot-returned"></span> Returned <b><?= $returnedCount ?></b></li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<!-- latest activity -->
+<div class="section-title"><h2>Recent campus activity</h2><a class="btn btn-soft" href="items.php">View all items</a></div>
 <?php if ($recentItems): ?>
 <div class="table-wrap">
     <table>
@@ -74,11 +91,11 @@ require __DIR__ . "/php/header.php";
         <tbody>
         <?php foreach ($recentItems as $r): ?>
             <tr>
-                <td><a href="details.php?id=<?= (int)$r['id'] ?>"><?= clean($r['title']) ?></a></td>
-                <td><?= clean($r['category']) ?></td>
-                <td><span class="tag <?= clean($r['item_type']) ?>"><?= clean(ucfirst($r['item_type'])) ?></span></td>
-                <td><?= clean($r['location']) ?></td>
-                <td><span class="tag <?= $r['status'] === 'returned' ? 'returned' : clean($r['item_type']) ?>"><?= clean(ucfirst($r['status'])) ?></span></td>
+                <td><a href="details.php?id=<?= (int)$r["id"] ?>"><?= clean($r["title"]) ?></a></td>
+                <td><?= clean($r["category"]) ?></td>
+                <td><span class="tag <?= clean($r["item_type"]) ?>"><?= clean(ucfirst($r["item_type"])) ?></span></td>
+                <td><?= clean($r["location"]) ?></td>
+                <td><span class="tag <?= $r["status"] === "returned" ? "returned" : "tag-active" ?>"><?= clean(ucfirst($r["status"])) ?></span></td>
             </tr>
         <?php endforeach; ?>
         </tbody>
@@ -87,61 +104,5 @@ require __DIR__ . "/php/header.php";
 <?php else: ?>
     <div class="empty"><p>No reports recorded yet.</p></div>
 <?php endif; ?>
-
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-    const isDark = document.body.classList.contains("dark-theme");
-    const textColor = isDark ? "#cbd5e1" : "#475569";
-    const gridColor = isDark ? "#1e293b" : "#e2e8f0";
-    const barColor  = isDark ? "#38bdf8" : "#286da8";
-
-    const catLabels = <?= json_encode($catLabels) ?>;
-    const catCounts = <?= json_encode($catCounts) ?>;
-
-    new Chart(document.getElementById("categoryChart"), {
-        type: "bar",
-        data: {
-            labels: catLabels.length ? catLabels : ["No Data"],
-            datasets: [{
-                label: "Number of Items",
-                data: catCounts.length ? catCounts : [0],
-                backgroundColor: barColor,
-                borderRadius: 8
-            }]
-        },
-        options: {
-            responsive: true,
-            plugins: { legend: { display: false } },
-            scales: {
-                x: { ticks: { color: textColor }, grid: { color: gridColor } },
-                y: { beginAtZero: true, ticks: { precision: 0, color: textColor }, grid: { color: gridColor } }
-            }
-        }
-    });
-
-    new Chart(document.getElementById("statusChart"), {
-        type: "doughnut",
-        data: {
-            labels: ["Lost", "Found", "Returned"],
-            datasets: [{
-                data: [<?= $lostCount ?>, <?= $foundCount ?>, <?= $returnedCount ?>],
-                backgroundColor: ["#ef4444", "#22c55e", "#3b82f6"],
-                borderColor: isDark ? "#111827" : "#ffffff",
-                borderWidth: 3
-            }]
-        },
-        options: {
-            responsive: true,
-            plugins: {
-                legend: {
-                    position: "bottom",
-                    labels: { color: textColor, padding: 16 }
-                }
-            }
-        }
-    });
-});
-</script>
 
 <?php require __DIR__ . "/php/footer.php"; ?>

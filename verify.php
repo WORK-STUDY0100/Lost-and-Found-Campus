@@ -1,10 +1,13 @@
 <?php
+// verify.php - the user types the 6-digit code that was emailed after registering
 require_once __DIR__ . "/php/functions.php";
 require_once __DIR__ . "/php/mailer.php";
 
 if (isLoggedIn()) { header("Location: profile.php"); exit; }
 
-$email = strtolower(trim($_SESSION["pending_verify_email"] ?? $_GET["email"] ?? ""));
+// The email comes ONLY from the session (set by register.php / login.php).
+// It used to be readable from ?email=..., which let anyone trigger codes for other people.
+$email = strtolower(trim($_SESSION["pending_verify_email"] ?? ""));
 if (!$email) {
     header("Location: register.php");
     exit;
@@ -23,36 +26,41 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!$user) {
         $error = "Account not found. Please register again.";
     } elseif ($user["is_verified"]) {
+        unset($_SESSION["pending_verify_email"]);
         setFlash("success", "Account already verified. Please login.");
         header("Location: login.php");
         exit;
     } elseif ($action === "resend") {
-        $newOtp = (string)random_int(100000, 999999);
-        $expires = date("Y-m-d H:i:s", time() + 600);
-        $pdo->prepare("UPDATE users SET otp_code = ?, otp_expires = ? WHERE id = ?")
-            ->execute([$newOtp, $expires, $user["id"]]);
-
-        if (sendOtpEmail($user["email"], $user["name"], $newOtp)) {
-            setFlash("success", "A new 6-digit code has been sent to your Gmail.");
+        $wait = otpCooldownLeft($user["otp_sent_at"]);
+        if ($wait > 0) {
+            $error = "Please wait $wait seconds before requesting another code.";
         } else {
-            $error = "Failed to send email. Check SMTP settings.";
+            $newOtp = createOtp($user["id"]);
+            if (sendOtpEmail($user["email"], $user["name"], $newOtp)) {
+                setFlash("success", DEMO_SHOW_OTP ? "A new code is shown below." : "A new 6-digit code has been sent to your Gmail.");
+            } else {
+                setFlash("error", "Failed to send the email. Check the SMTP settings.");
+            }
+            header("Location: verify.php");
+            exit;
         }
-        header("Location: verify.php");
-        exit;
     } else {
         $code = trim($_POST["otp_code"] ?? "");
-        if ($code === "" || $code !== $user["otp_code"]) {
-            $error = "Invalid verification code. Please check your Gmail.";
-        } elseif (strtotime($user["otp_expires"]) < time()) {
-            $error = "This code has expired. Click 'Resend code' below.";
+        if (!preg_match('/^\d{6}$/', $code)) {
+            $error = "The code must be exactly 6 digits.";
         } else {
-            $pdo->prepare("UPDATE users SET is_verified = 1, otp_code = NULL, otp_expires = NULL WHERE id = ?")
-                ->execute([$user["id"]]);
-            unset($_SESSION["pending_verify_email"]);
-            loginUser($user);
-            setFlash("success", "Email verified! Welcome to Lost & Found.");
-            header("Location: profile.php");
-            exit;
+            $result = checkOtp($user, $code);
+            if ($result !== "ok") {
+                $error = otpErrorText($result, $user);
+            } else {
+                $pdo->prepare("UPDATE users SET is_verified = 1 WHERE id = ?")->execute([$user["id"]]);
+                clearOtp($user["id"]);
+                unset($_SESSION["pending_verify_email"]);
+                loginUser($user);
+                setFlash("success", "Email verified! Welcome to Lost & Found.");
+                header("Location: profile.php");
+                exit;
+            }
         }
     }
 }
@@ -61,26 +69,28 @@ $pageTitle = "Verify Gmail";
 require __DIR__ . "/php/header.php";
 ?>
 <div class="auth-wrap"><div class="auth-card">
-<p class="eyebrow">EMAIL VERIFICATION</p>
-<h1>Check your Gmail</h1>
-<p class="muted">We sent a 6-digit verification code to <b><?= clean($email) ?></b>.</p>
+    <p class="eyebrow">EMAIL VERIFICATION</p>
+    <h1>Check your Gmail</h1>
+    <p class="muted">We sent a 6-digit verification code to <b><?= clean($email) ?></b>.</p>
 
-<?php if ($error): ?><div class="error"><?= clean($error) ?></div><?php endif; ?>
+    <?php if ($error): ?><div class="error" role="alert"><?= clean($error) ?></div><?php endif; ?>
 
-<form method="POST">
-    <input type="hidden" name="csrf_token" value="<?= clean(csrfToken()) ?>">
-    <input type="hidden" name="action" value="verify">
-    <label>6-Digit Verification Code</label>
-    <input type="text" name="otp_code" maxlength="6" pattern="\d{6}" required placeholder="123456" style="letter-spacing:6px;font-size:20px;text-align:center;font-weight:700">
-    <button class="btn full" type="submit">Verify & Activate Account</button>
-</form>
+    <div class="auth-actions">
+        <form method="POST" novalidate data-validate>
+            <input type="hidden" name="csrf_token" value="<?= clean(csrfToken()) ?>">
+            <input type="hidden" name="action" value="verify">
+            <label for="otpCode">6-Digit Verification Code</label>
+            <input type="text" id="otpCode" class="otp-input" name="otp_code" maxlength="6" inputmode="numeric" autocomplete="one-time-code" required data-otp data-label="Verification code" placeholder="123456">
+            <button class="btn full" type="submit">Verify &amp; Activate Account</button>
+        </form>
 
-<form method="POST" style="margin-top:10px">
-    <input type="hidden" name="csrf_token" value="<?= clean(csrfToken()) ?>">
-    <input type="hidden" name="action" value="resend">
-    <button class="btn btn-soft full" type="submit">Resend code</button>
-</form>
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="<?= clean(csrfToken()) ?>">
+            <input type="hidden" name="action" value="resend">
+            <button class="btn btn-soft full" type="submit">Resend code</button>
+        </form>
+    </div>
 
-<p class="auth-bottom">Wrong Gmail? <a href="register.php">Register again</a></p>
+    <p class="auth-bottom">Wrong Gmail? <a href="register.php">Register again</a></p>
 </div></div>
 <?php require __DIR__ . "/php/footer.php"; ?>

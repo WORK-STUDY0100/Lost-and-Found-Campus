@@ -1,8 +1,5 @@
-php/config.php
-php/mailer.php
+php/config.local.php
 images/uploads/*
 !images/uploads/.gitkeep
 images/avatars/*
 !images/avatars/.gitkeep
-NOTES.local.txt
-*.zip

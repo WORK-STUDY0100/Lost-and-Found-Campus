@@ -1,43 +1,32 @@
 <?php
+// report.php - create a new lost/found report (with an optional photo)
 require_once __DIR__ . "/php/functions.php";
 requireLogin();
 $error = "";
-$categories = ["Electronics", "Books", "Accessories", "Clothing", "Keys", "Other"];
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     verifyCsrf();
-    $title = trim($_POST["title"] ?? "");
-    $description = trim($_POST["description"] ?? "");
+    $title = cleanSingleLine($_POST["title"] ?? "");
+    $description = cleanMultiLine($_POST["description"] ?? "");
     $category = $_POST["category"] ?? "";
     $type = $_POST["item_type"] ?? "";
-    $location = trim($_POST["location"] ?? "");
+    $location = cleanSingleLine($_POST["location"] ?? "");
 
     if (
         $title === "" || $description === "" || $location === "" ||
-        !in_array($category, $categories, true) ||
+        !in_array($category, ITEM_CATEGORIES, true) ||
         !in_array($type, ["lost", "found"], true)
     ) {
         $error = "Please complete all fields correctly.";
-    } elseif (mb_strlen($title) > 150 || mb_strlen($location) > 150) {
-        $error = "Title or location is too long.";
+    } elseif (mb_strlen($title) > MAX_TITLE_LEN || mb_strlen($location) > MAX_LOCATION_LEN) {
+        $error = "Title and location must be at most " . MAX_TITLE_LEN . " characters.";
+    } elseif (mb_strlen($description) > MAX_DESCRIPTION_LEN) {
+        $error = "The description must be at most " . MAX_DESCRIPTION_LEN . " characters.";
     } else {
         $imagePath = null;
         if (isset($_FILES["item_image"]) && $_FILES["item_image"]["error"] !== UPLOAD_ERR_NO_FILE) {
-            $file = $_FILES["item_image"];
-            $mime = ($file["error"] === UPLOAD_ERR_OK) ? mime_content_type($file["tmp_name"]) : "";
-            $allowed = ["image/jpeg" => "jpg", "image/png" => "png", "image/webp" => "webp"];
-            if ($file["error"] !== UPLOAD_ERR_OK || !isset($allowed[$mime]) || $file["size"] > 2 * 1024 * 1024) {
-                $error = "Upload a JPG, PNG or WEBP image up to 2 MB.";
-            } else {
-                $folder = __DIR__ . "/images/uploads/";
-                if (!is_dir($folder)) mkdir($folder, 0755, true);
-                $fileName = bin2hex(random_bytes(16)) . "." . $allowed[$mime];
-                if (move_uploaded_file($file["tmp_name"], $folder . $fileName)) {
-                    $imagePath = "images/uploads/" . $fileName;
-                } else {
-                    $error = "Could not save the image.";
-                }
-            }
+            [$imagePath, $error] = saveUploadedImage($_FILES["item_image"], "images/uploads", 2 * 1024 * 1024);
+            $error = $error ?? "";
         }
         if ($error === "") {
             $stmt = $pdo->prepare(
@@ -45,12 +34,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                  VALUES (?, ?, ?, ?, ?, ?, ?)"
             );
             $stmt->execute([$_SESSION["user_id"], $title, $description, $category, $type, $location, $imagePath]);
+            setFlash("success", "Your report was published.");
             header("Location: details.php?id=" . $pdo->lastInsertId());
             exit;
         }
     }
 }
 $pageTitle = "Report an Item";
+$extraScripts = ["items"];
 require __DIR__ . "/php/header.php";
 ?>
 <section class="page-heading">
@@ -59,22 +50,38 @@ require __DIR__ . "/php/header.php";
     <p>Give enough details to help the owner recognize the item.</p>
 </section>
 <div class="form-card">
-    <?php if ($error): ?><div class="error"><?= clean($error) ?></div><?php endif; ?>
-    <form method="POST" enctype="multipart/form-data" id="reportForm">
+    <?php if ($error): ?><div class="error" role="alert"><?= clean($error) ?></div><?php endif; ?>
+    <form method="POST" enctype="multipart/form-data" id="reportForm" novalidate data-validate>
         <input type="hidden" name="csrf_token" value="<?= clean(csrfToken()) ?>">
-        <label>Report type</label>
-        <select name="item_type" required>
+
+        <label for="itemType">Report type</label>
+        <select id="itemType" name="item_type" required data-label="Report type">
             <option value="">Choose type</option>
-            <option value="lost">I lost something</option>
-            <option value="found">I found something</option>
+            <option value="lost" <?= ($_POST["item_type"] ?? "") === "lost" ? "selected" : "" ?>>I lost something</option>
+            <option value="found" <?= ($_POST["item_type"] ?? "") === "found" ? "selected" : "" ?>>I found something</option>
         </select>
-        <label>Item title</label><input name="title" maxlength="150" required placeholder="Example: Black wallet">
-        <label>Description</label><textarea name="description" rows="5" required placeholder="Describe the item..."></textarea>
-        <label>Category</label><select name="category" required>
-            <option value="">Choose category</option><?php foreach ($categories as $c): ?><option value="<?= clean($c) ?>"><?= clean($c) ?></option><?php endforeach; ?>
+
+        <label for="itemTitle">Item title</label>
+        <input id="itemTitle" name="title" maxlength="150" required data-label="Item title" placeholder="Example: Black wallet" value="<?= clean($_POST["title"] ?? "") ?>">
+
+        <label for="itemDescription">Description</label>
+        <textarea id="itemDescription" name="description" rows="5" maxlength="2000" required data-counter data-label="Description" placeholder="Describe the item..."><?= clean($_POST["description"] ?? "") ?></textarea>
+
+        <label for="itemCategory">Category</label>
+        <select id="itemCategory" name="category" required data-label="Category">
+            <option value="">Choose category</option>
+            <?php foreach (ITEM_CATEGORIES as $c): ?>
+                <option value="<?= clean($c) ?>" <?= ($_POST["category"] ?? "") === $c ? "selected" : "" ?>><?= clean($c) ?></option>
+            <?php endforeach; ?>
         </select>
-        <label>Location</label><input name="location" maxlength="150" required placeholder="Where was it lost or found?">
-        <label>Photo (optional, maximum 2 MB)</label><input type="file" name="item_image" accept="image/jpeg,image/png,image/webp">
+
+        <label for="itemLocation">Location</label>
+        <input id="itemLocation" name="location" maxlength="150" required data-label="Location" placeholder="Where was it lost or found?" value="<?= clean($_POST["location"] ?? "") ?>">
+
+        <label for="itemImage">Photo (optional, maximum 2 MB)</label>
+        <input type="file" id="itemImage" name="item_image" accept="image/jpeg,image/png,image/webp" data-max-size="2097152" data-preview="#imagePreview" data-label="Photo">
+        <img id="imagePreview" class="image-preview is-hidden" alt="Selected photo preview">
+
         <button class="btn" type="submit">Publish report</button>
     </form>
 </div>

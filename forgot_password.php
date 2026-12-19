@@ -1,4 +1,7 @@
 <?php
+// forgot_password.php - reset a forgotten password with a 6-digit code sent to the Gmail
+//   step 1: the user enters the Gmail  -> we email a code
+//   step 2: the user enters code + new password
 require_once __DIR__ . "/php/functions.php";
 require_once __DIR__ . "/php/mailer.php";
 
@@ -7,73 +10,88 @@ if (isLoggedIn()) {
     exit;
 }
 
-$step = $_SESSION['reset_step'] ?? 1;
-$resetEmail = $_SESSION['reset_email'] ?? "";
+$resetEmail = $_SESSION["reset_email"] ?? "";
+$step = $resetEmail ? 2 : 1;
 $errors = [];
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     verifyCsrf();
     $action = $_POST["action"] ?? "";
 
+    // "Use a different Gmail address"
     if ($action === "restart") {
-        unset($_SESSION['reset_step'], $_SESSION['reset_email'], $_SESSION['reset_otp'], $_SESSION['reset_otp_exp']);
+        unset($_SESSION["reset_email"], $_SESSION["demo_otp"]);
         header("Location: forgot_password.php");
         exit;
     }
 
+    // ---- step 1: send the code ----
     if ($action === "send_otp") {
         $email = strtolower(trim($_POST["email"] ?? ""));
 
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !str_ends_with($email, "@gmail.com")) {
+        if (strlen($email) > 150 || !filter_var($email, FILTER_VALIDATE_EMAIL) || !str_ends_with($email, "@gmail.com")) {
             $errors[] = "Please enter a valid @gmail.com address.";
         } else {
-            $stmt = $pdo->prepare("SELECT id, name, email FROM users WHERE email = ?");
+            $stmt = $pdo->prepare("SELECT id, name, email, otp_sent_at FROM users WHERE email = ?");
             $stmt->execute([$email]);
             $user = $stmt->fetch();
 
             if (!$user) {
                 $errors[] = "No account found with this Gmail address.";
+            } elseif (($wait = otpCooldownLeft($user["otp_sent_at"])) > 0) {
+                $errors[] = "A code was just sent. Please wait $wait seconds before asking for another one.";
             } else {
-                $otp = (string)random_int(100000, 999999);
+                $otp = createOtp($user["id"]);
                 if (sendOtpEmail($user["email"], $user["name"], $otp)) {
-                    $_SESSION['reset_step'] = 2;
-                    $_SESSION['reset_email'] = $user["email"];
-                    $_SESSION['reset_otp'] = password_hash($otp, PASSWORD_DEFAULT);
-                    $_SESSION['reset_otp_exp'] = time() + 600;
-                    setFlash("success", "Verification code sent to " . $user["email"]);
+                    $_SESSION["reset_email"] = $user["email"];
+                    setFlash("success", DEMO_SHOW_OTP ? "Code created. It is shown below." : "Verification code sent to " . $user["email"]);
                     header("Location: forgot_password.php");
                     exit;
                 } else {
-                    $errors[] = "Failed to send verification code. Please try again.";
+                    $errors[] = "Failed to send the verification code. Please try again.";
                 }
             }
         }
     }
 
-    if ($action === "reset_password") {
+    // ---- step 2: check the code and save the new password ----
+    if ($action === "reset_password" && $resetEmail) {
         $code = trim($_POST["otp_code"] ?? "");
         $newPass = $_POST["new_password"] ?? "";
         $confirmPass = $_POST["confirm_password"] ?? "";
 
-        if (empty($_SESSION['reset_otp']) || empty($_SESSION['reset_otp_exp']) || time() > $_SESSION['reset_otp_exp']) {
-            $errors[] = "Verification code has expired. Please request a new one.";
-            unset($_SESSION['reset_step'], $_SESSION['reset_otp'], $_SESSION['reset_otp_exp']);
+        $stmt = $pdo->prepare("SELECT * FROM users WHERE email = ?");
+        $stmt->execute([$resetEmail]);
+        $user = $stmt->fetch();
+
+        if (!$user) {
+            unset($_SESSION["reset_email"]);
+            $errors[] = "Account not found.";
             $step = 1;
-        } elseif (!password_verify($code, $_SESSION['reset_otp'])) {
-            $errors[] = "Invalid 6-digit verification code.";
-        } elseif (strlen($newPass) < 8 || !preg_match('/[A-Z]/', $newPass) || !preg_match('/[0-9]/', $newPass)) {
-            $errors[] = "Password must be at least 8 characters and include an uppercase letter and a number.";
+        } elseif (!preg_match('/^\d{6}$/', $code)) {
+            $errors[] = "The code must be exactly 6 digits.";
+        } elseif (($problem = passwordProblem($newPass)) !== "") {
+            $errors[] = $problem;
         } elseif ($newPass !== $confirmPass) {
             $errors[] = "Passwords do not match.";
         } else {
-            $hash = password_hash($newPass, PASSWORD_DEFAULT);
-            $upd = $pdo->prepare("UPDATE users SET password_hash = ? WHERE email = ?");
-            $upd->execute([$hash, $resetEmail]);
-
-            unset($_SESSION['reset_step'], $_SESSION['reset_email'], $_SESSION['reset_otp'], $_SESSION['reset_otp_exp']);
-            setFlash("success", "Password updated successfully! You can now log in.");
-            header("Location: login.php");
-            exit;
+            $result = checkOtp($user, $code);
+            if ($result === "ok") {
+                // the code proves the person owns this Gmail, so the account is verified too
+                $pdo->prepare("UPDATE users SET password_hash = ?, is_verified = 1 WHERE id = ?")
+                    ->execute([password_hash($newPass, PASSWORD_DEFAULT), $user["id"]]);
+                clearOtp($user["id"]);
+                deleteRememberTokens($user["id"]);      // log out every "remember me" device
+                unset($_SESSION["reset_email"]);
+                setFlash("success", "Password updated successfully! You can now log in.");
+                header("Location: login.php");
+                exit;
+            }
+            $errors[] = otpErrorText($result, $user);
+            if (in_array($result, ["locked", "expired", "none"], true)) {
+                unset($_SESSION["reset_email"]);        // this code is dead: start again from step 1
+                $step = 1;
+            }
         }
     }
 }
@@ -88,7 +106,7 @@ require __DIR__ . "/php/header.php";
         <p class="muted">Verify your Gmail account with a 6-digit code to reset your password.</p>
 
         <?php if ($errors): ?>
-            <div class="error">
+            <div class="error" role="alert">
                 <?php foreach ($errors as $e): ?>
                     <div><?= clean($e) ?></div>
                 <?php endforeach; ?>
@@ -96,43 +114,39 @@ require __DIR__ . "/php/header.php";
         <?php endif; ?>
 
         <?php if ($step === 1): ?>
-            <form method="POST">
+            <form method="POST" novalidate data-validate>
                 <input type="hidden" name="csrf_token" value="<?= clean(csrfToken()) ?>">
                 <input type="hidden" name="action" value="send_otp">
 
-                <label>Registered Gmail address</label>
-                <input type="email" name="email" placeholder="example@gmail.com" value="<?= clean($_POST['email'] ?? '') ?>" required>
+                <label for="fpEmail">Registered Gmail address</label>
+                <input type="email" id="fpEmail" name="email" maxlength="150" required data-gmail data-label="Gmail address" placeholder="example@gmail.com" value="<?= clean($_POST["email"] ?? "") ?>">
 
-                <button class="btn full" type="submit" style="margin-top:12px">Send Verification Code</button>
+                <button class="btn full" type="submit">Send Verification Code</button>
             </form>
             <p class="auth-bottom">Remembered your password? <a href="login.php">Back to Login</a></p>
 
         <?php else: ?>
-            <p class="muted" style="margin-bottom:12px">
-                Enter the 6-digit code sent to <strong><?= clean($resetEmail) ?></strong>.
-            </p>
-            <form method="POST">
+            <p class="muted">Enter the 6-digit code sent to <strong><?= clean($resetEmail) ?></strong>.</p>
+            <form method="POST" novalidate data-validate>
                 <input type="hidden" name="csrf_token" value="<?= clean(csrfToken()) ?>">
                 <input type="hidden" name="action" value="reset_password">
 
-                <label>6-Digit Verification Code</label>
-                <input type="text" name="otp_code" maxlength="6" placeholder="123456" required>
+                <label for="fpCode">6-Digit Verification Code</label>
+                <input type="text" id="fpCode" class="otp-input" name="otp_code" maxlength="6" inputmode="numeric" autocomplete="one-time-code" required data-otp data-label="Verification code" placeholder="123456">
 
-                <label>New Password</label>
-                <input type="password" name="new_password" placeholder="At least 8 chars, 1 uppercase, 1 number" required>
+                <label for="fpNew">New Password</label>
+                <input type="password" id="fpNew" name="new_password" maxlength="72" required data-password data-label="New password" placeholder="8+ characters, letters and numbers">
 
-                <label>Confirm New Password</label>
-                <input type="password" name="confirm_password" placeholder="Re-enter new password" required>
+                <label for="fpConfirm">Confirm New Password</label>
+                <input type="password" id="fpConfirm" name="confirm_password" maxlength="72" required data-match="#fpNew" data-label="Password confirmation" placeholder="Re-enter new password">
 
-                <button class="btn full" type="submit" style="margin-top:12px">Reset Password</button>
+                <button class="btn full" type="submit">Reset Password</button>
             </form>
 
-            <form method="POST" style="margin-top:12px;text-align:center">
+            <form method="POST" class="mt-12 text-center">
                 <input type="hidden" name="csrf_token" value="<?= clean(csrfToken()) ?>">
                 <input type="hidden" name="action" value="restart">
-                <button type="submit" style="background:none;border:none;color:#286da8;cursor:pointer;font-size:13px;text-decoration:underline">
-                    Use a different Gmail address
-                </button>
+                <button type="submit" class="link-button">Use a different Gmail address</button>
             </form>
         <?php endif; ?>
     </div>

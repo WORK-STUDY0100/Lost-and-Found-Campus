@@ -1,6 +1,8 @@
 <?php
+// index.php - home page: hero section + the 6 newest active reports
 require_once __DIR__ . "/php/functions.php";
 $pageTitle = "Home";
+
 $stmt = $pdo->query(
     "SELECT items.*, users.name AS poster_name
      FROM items JOIN users ON users.id = items.user_id
@@ -27,7 +29,7 @@ require __DIR__ . "/php/header.php";
         <div class="hero-crest-ring">
             <img src="images/benha-logo.png" alt="Benha University Crest">
         </div>
-        <strong>Campus Lost & Found</strong>
+        <strong>Campus Lost &amp; Found</strong>
         <small>Find it · Report it · Return it</small>
     </div>
 </section>
@@ -46,16 +48,14 @@ require __DIR__ . "/php/header.php";
             <?php $isMine = isLoggedIn() && (int)$item["user_id"] === (int)$_SESSION["user_id"]; ?>
             <article class="item-card">
                 <?php if ($item["image_path"]): ?>
-                    <img src="<?= clean($item["image_path"]) ?>" alt="Item photo">
+                    <img src="<?= clean($item["image_path"]) ?>" alt="Photo of <?= clean($item["title"]) ?>" loading="lazy">
                 <?php else: ?>
                     <div class="image-placeholder">⌕</div>
                 <?php endif; ?>
                 <div class="item-body">
-                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                    <div class="tag-row">
                         <span class="tag <?= $item["item_type"] === "lost" ? "lost" : "found" ?>"><?= clean(ucfirst($item["item_type"])) ?></span>
-                        <?php if ($isMine): ?>
-                            <span class="tag" style="background:#dbeafe;color:#1d4ed8;font-weight:700">Me</span>
-                        <?php endif; ?>
+                        <?php if ($isMine): ?><span class="tag tag-me">Me</span><?php endif; ?>
                     </div>
                     <h3><?= clean($item["title"]) ?></h3>
                     <p><?= clean(mb_strimwidth($item["description"], 0, 100, "...")) ?></p>
@@ -68,7 +68,8 @@ require __DIR__ . "/php/header.php";
 <?php else: ?>
     <div class="empty">
         <h3>No reports yet</h3>
-        <p>Be the first to publish a lost or found item.</p><a class="btn" href="<?= isLoggedIn() ? 'report.php' : 'register.php' ?>">Get started</a>
+        <p>Be the first to publish a lost or found item.</p>
+        <a class="btn" href="<?= isLoggedIn() ? 'report.php' : 'register.php' ?>">Get started</a>
     </div>
 <?php endif; ?>
 <?php require __DIR__ . "/php/footer.php"; ?>

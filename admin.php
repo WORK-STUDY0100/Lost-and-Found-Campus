@@ -1,4 +1,5 @@
 <?php
+// admin.php - admin panel: abuse reports, all items, all users (admins only)
 require_once __DIR__ . "/php/functions.php";
 requireAdmin();
 
@@ -12,14 +13,30 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $stmt->execute([$targetId]);
         $img = $stmt->fetchColumn();
         $pdo->prepare("DELETE FROM items WHERE id = ?")->execute([$targetId]);
-        if ($img && is_file(__DIR__ . "/" . $img)) unlink(__DIR__ . "/" . $img);
+        deleteImageFile($img);
         setFlash("success", "Item removed by admin.");
     } elseif ($targetId && $action === "resolve_report") {
         $pdo->prepare("UPDATE reports SET status = 'resolved' WHERE id = ?")->execute([$targetId]);
         setFlash("success", "Report marked as resolved.");
-    } elseif ($targetId && $action === "delete_user" && $targetId !== (int)$_SESSION["user_id"]) {
-        $pdo->prepare("DELETE FROM users WHERE id = ?")->execute([$targetId]);
-        setFlash("success", "User account deleted.");
+    } elseif ($targetId && $action === "delete_user") {
+        $stmt = $pdo->prepare("SELECT role FROM users WHERE id = ?");
+        $stmt->execute([$targetId]);
+        $targetRole = $stmt->fetchColumn();
+
+        if ($targetId === (int)$_SESSION["user_id"]) {
+            setFlash("error", "You cannot delete your own account.");
+        } elseif ($targetRole === false) {
+            setFlash("error", "This user no longer exists.");
+        } elseif ($targetRole === "admin") {
+            setFlash("error", "Admin accounts cannot be deleted from this page.");
+        } else {
+            // 1) delete the user's photos and avatar from the images/ folder
+            //    (the database rows disappear by themselves: ON DELETE CASCADE)
+            deleteUserFiles($targetId);
+            // 2) delete the user row
+            $pdo->prepare("DELETE FROM users WHERE id = ?")->execute([$targetId]);
+            setFlash("success", "User account deleted.");
+        }
     }
     header("Location: admin.php");
     exit;
@@ -32,7 +49,7 @@ $returnedCount = $pdo->query("SELECT COUNT(*) FROM items WHERE status = 'returne
 
 $allItems = $pdo->query("SELECT items.*, users.name AS poster FROM items JOIN users ON users.id = items.user_id ORDER BY items.created_at DESC")->fetchAll();
 $allReports = $pdo->query("SELECT reports.*, items.title AS item_title, users.name AS reporter FROM reports JOIN items ON items.id = reports.item_id JOIN users ON users.id = reports.reporter_id ORDER BY reports.created_at DESC")->fetchAll();
-$allUsers = $pdo->query("SELECT id, name, email, role FROM users ORDER BY id DESC")->fetchAll();
+$allUsers = $pdo->query("SELECT id, name, email, role, is_verified FROM users ORDER BY id DESC")->fetchAll();
 
 $pageTitle = "Admin Dashboard";
 require __DIR__ . "/php/header.php";
@@ -62,7 +79,7 @@ require __DIR__ . "/php/header.php";
 </div>
 
 <div class="section-title">
-    <h2>Abuse Reports (<?= count($allReports) ?>)</h2>
+    <h2>Abuse reports (<?= count($allReports) ?>)</h2>
 </div>
 <div class="table-wrap">
     <table>
@@ -94,7 +111,7 @@ require __DIR__ . "/php/header.php";
 </div>
 
 <div class="section-title">
-    <h2>All Items (<?= count($allItems) ?>)</h2>
+    <h2>All items (<?= count($allItems) ?>)</h2>
 </div>
 <div class="table-wrap">
     <table>
@@ -124,7 +141,7 @@ require __DIR__ . "/php/header.php";
 </div>
 
 <div class="section-title">
-    <h2>Registered Users (<?= count($allUsers) ?>)</h2>
+    <h2>Registered users (<?= count($allUsers) ?>)</h2>
 </div>
 <div class="table-wrap">
     <table>
@@ -134,6 +151,7 @@ require __DIR__ . "/php/header.php";
                 <th>Name</th>
                 <th>Gmail</th>
                 <th>Role</th>
+                <th>Verified</th>
                 <th>Action</th>
             </tr>
         </thead>
@@ -144,9 +162,10 @@ require __DIR__ . "/php/header.php";
                     <td><?= clean($u["name"]) ?></td>
                     <td><?= clean($u["email"]) ?></td>
                     <td><?= clean($u["role"]) ?></td>
+                    <td><?= (int)$u["is_verified"] === 1 ? "Yes" : "No" ?></td>
                     <td>
-                        <?php if ((int)$u["id"] !== (int)$_SESSION["user_id"]): ?>
-                            <form method="POST" data-confirm="Ban and delete this user?"><input type="hidden" name="csrf_token" value="<?= clean(csrfToken()) ?>"><input type="hidden" name="id" value="<?= (int)$u["id"] ?>"><input type="hidden" name="action" value="delete_user"><button class="mini delete" type="submit">Delete User</button></form>
+                        <?php if ((int)$u["id"] !== (int)$_SESSION["user_id"] && $u["role"] !== "admin"): ?>
+                            <form method="POST" data-confirm="Delete this user and all of their reports and photos?"><input type="hidden" name="csrf_token" value="<?= clean(csrfToken()) ?>"><input type="hidden" name="id" value="<?= (int)$u["id"] ?>"><input type="hidden" name="action" value="delete_user"><button class="mini delete" type="submit">Delete User</button></form>
                         <?php endif; ?>
                     </td>
                 </tr>

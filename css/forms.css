@@ -1,0 +1,123 @@
+/* =========================================================
+   forms.css - inputs, labels, password hints and the inline validation messages
+   ========================================================= */
+
+.filters {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr auto;
+    gap: 10px;
+    margin: 10px 0 28px;
+}
+input,
+select,
+textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #dbe3eb;
+    border-radius: 7px;
+    font: inherit;
+    background: #fff;
+}
+textarea {
+    resize: vertical;
+}
+label {
+    display: block;
+    margin: 12px 0 5px;
+    font-size: 13px;
+    font-weight: 700;
+}
+.form-card {
+    background: #fff;
+    border: 1px solid #e5ebf1;
+    border-radius: 13px;
+    padding: 28px;
+    box-shadow: 0 8px 28px #172b450c;
+}
+.form-card {
+    max-width: 680px;
+    margin: 0 auto 50px;
+}
+.form-card form {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+.full {
+    width: 100%;
+    margin-top: 12px;
+}
+.check {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-weight: 400;
+}
+.check input {
+    width: auto;
+}
+.password-hints {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-top: 6px;
+    font-size: 12.5px;
+}
+.password-hints p {
+    margin: 0 0 6px;
+    font-weight: 700;
+    color: var(--navy);
+}
+.password-hints ul {
+    margin: 0;
+    padding-left: 18px;
+    color: #64748b;
+}
+.password-hints li {
+    margin: 3px 0;
+    transition: .2s;
+}
+.password-hints li.valid {
+    color: #16a34a;
+    font-weight: 700;
+}
+.password-hints li.invalid {
+    color: #dc2626;
+}
+
+/* ---------- Inline validation messages (created by js/validation.js) ---------- */
+.field-error {
+    display: block;
+    margin-top: 4px;
+    color: #dc2626;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+input.invalid, select.invalid, textarea.invalid {
+    border-color: #dc2626;
+    background: #fff7f7;
+}
+input.valid, select.valid, textarea.valid { border-color: #16a34a; }
+
+.char-counter { display: block; margin-top: 3px; text-align: right; font-size: 12px; color: var(--muted); }
+.char-counter.near-limit { color: #d97706; font-weight: 700; }
+
+.image-preview {
+    display: block;
+    max-width: 220px;
+    max-height: 160px;
+    margin-top: 8px;
+    border-radius: 10px;
+    border: 1px solid #dbe3eb;
+    object-fit: cover;
+}
+
+/* One-time code input (verify page) */
+.otp-input { letter-spacing: 6px; font-size: 20px; text-align: center; font-weight: 700; }
+
+/* Hint text under a field */
+.hint { font-size: 12.5px; color: var(--muted); margin: 2px 0 0; }
+
+/* Browse page filter bar: search + 3 lists + button (Grid) */
+.filters { grid-template-columns: 2fr 1fr 1fr 1fr auto; }

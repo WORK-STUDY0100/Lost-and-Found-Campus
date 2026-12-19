@@ -1,0 +1,60 @@
+/* =========================================================
+   base.css - reset, colour variables, body and link defaults, small helper classes
+   ========================================================= */
+
+* {
+    box-sizing: border-box;
+}
+:root {
+    --navy: #172b45;
+    --blue: #286da8;
+    --pale: #edf4fa;
+    --text: #26364a;
+    --muted: #718096;
+}
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    color: var(--text);
+    line-height: 1.6;
+    background: #fff;
+}
+a {
+    color: inherit;
+}
+
+/* ---------- Small helpers used everywhere ---------- */
+html { scroll-behavior: smooth; }
+img { max-width: 100%; }
+
+/* JS adds/removes this class to show or hide things (replaces inline display:none) */
+.is-hidden { display: none !important; }
+
+/* Text for screen readers only */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* Keyboard focus ring */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 3px solid #38bdf8;
+    outline-offset: 2px;
+}
+
+/* Small spacing helpers (replace the old inline style="margin-top:..") */
+.mt-8  { margin-top: 8px; }
+.mt-10 { margin-top: 10px; }
+.mt-12 { margin-top: 12px; }
+.mt-16 { margin-top: 16px; }
+.text-center { text-align: center; }
+.flush { margin: 0 !important; }
+.mb-12 { margin-bottom: 12px; }

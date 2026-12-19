@@ -1,4 +1,5 @@
 <?php
+// logout.php - ends the session: removes the remember-me token + cookie, empties and destroys the session
 require_once __DIR__ . "/php/functions.php";
 if (!empty($_COOKIE["remember_login"])) {
     $parts = explode(":", $_COOKIE["remember_login"]);
@@ -7,13 +8,7 @@ if (!empty($_COOKIE["remember_login"])) {
         $stmt->execute([$parts[0]]);
     }
 }
-setcookie("remember_login", "", [
-    "expires" => time() - 3600,
-    "path" => "/",
-    "secure" => !empty($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] !== "off",
-    "httponly" => true,
-    "samesite" => "Lax"
-]);
+clearRememberCookie();
 $_SESSION = [];
 if (ini_get("session.use_cookies")) {
     $p = session_get_cookie_params();

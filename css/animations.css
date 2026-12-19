@@ -1,0 +1,71 @@
+/* =========================================================
+   animations.css - all keyframes + where they are used
+   ========================================================= */
+
+@keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(22px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+@keyframes slideDown {
+    from { opacity: 0; transform: translateY(-14px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes popIn {
+    0%   { opacity: 0; transform: scale(.92); }
+    70%  { transform: scale(1.03); }
+    100% { opacity: 1; transform: scale(1); }
+}
+@keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25%      { transform: translateX(-6px); }
+    75%      { transform: translateX(6px); }
+}
+@keyframes floatY {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-8px); }
+}
+
+/* Page content fades in */
+.hero            { animation: fadeInUp .7s ease both; }
+.page-heading    { animation: fadeIn .6s ease both; }
+.auth-card,
+.form-card,
+.account-card,
+.detail          { animation: fadeInUp .6s ease both; }
+.alert, .error   { animation: slideDown .35s ease both; }
+.empty           { animation: popIn .45s ease both; }
+.chart-card      { animation: fadeInUp .6s ease both; }
+.stat-card       { animation: popIn .5s ease both; }
+.stat-card:nth-child(2) { animation-delay: .08s; }
+.stat-card:nth-child(3) { animation-delay: .16s; }
+.stat-card:nth-child(4) { animation-delay: .24s; }
+
+/* Cards appear one after another */
+.item-card { animation: fadeInUp .55s ease both; }
+.grid .item-card:nth-child(1) { animation-delay: .00s; }
+.grid .item-card:nth-child(2) { animation-delay: .06s; }
+.grid .item-card:nth-child(3) { animation-delay: .12s; }
+.grid .item-card:nth-child(4) { animation-delay: .18s; }
+.grid .item-card:nth-child(5) { animation-delay: .24s; }
+.grid .item-card:nth-child(6) { animation-delay: .30s; }
+
+.hero-crest-ring { animation: floatY 5s ease-in-out infinite; }
+
+/* Mobile menu slides down */
+.site-header nav.open { animation: slideDown .25s ease both; }
+
+/* A wrong field shakes once (class added by js/validation.js) */
+.field-error { animation: shake .35s ease; }
+
+/* Respect users who turn animations off in their system */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
+    }
+}

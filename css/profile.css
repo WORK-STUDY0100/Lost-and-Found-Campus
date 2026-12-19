@@ -1,0 +1,150 @@
+/* =========================================================
+   profile.css - profile page: account card, avatars, theme picker, settings panel
+   ========================================================= */
+
+.account-card {
+    position: relative;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 26px;
+    margin: 24px 0 35px;
+}
+.account-header {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+.account-header h1 {
+    margin: 0;
+    font-size: 30px;
+}
+.profile-big-avatar {
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid #fff;
+    box-shadow: 0 4px 14px #172b451f;
+}
+.gear-btn {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    color: var(--navy);
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: .2s;
+}
+.gear-btn:hover {
+    background: var(--navy);
+    color: #fff;
+    transform: rotate(30deg);
+}
+.sub-panel {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 20px;
+    margin-top: 20px;
+}
+.sub-panel h3 {
+    margin: 0 0 12px;
+    color: var(--navy);
+}
+.avatar-grid {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 10px;
+    margin-top: 8px;
+}
+.avatar-choice {
+    border: 2px solid transparent;
+    background: none;
+    padding: 2px;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: .15s;
+}
+.avatar-choice img {
+    width: 100%;
+    display: block;
+    border-radius: 50%;
+}
+.avatar-choice:hover,
+.avatar-choice.selected {
+    border-color: var(--blue);
+    transform: scale(1.08);
+}
+.theme-picker {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 8px 0 14px;
+}
+.theme-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    padding: 13px 15px;
+    border: 2px solid #dbe3eb;
+    border-radius: 12px;
+    background: #f8fafc;
+    cursor: pointer;
+    transition: all .2s ease;
+}
+.theme-option input[type="radio"] {
+    display: none;
+}
+.theme-option strong {
+    display: block;
+    font-size: 14px;
+    color: var(--navy);
+}
+.theme-option small {
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--muted);
+}
+.theme-swatch {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    font-size: 19px;
+    flex-shrink: 0;
+}
+.light-swatch {
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, .08);
+}
+.dark-swatch {
+    background: linear-gradient(135deg, #0f172a, #1e293b);
+    border: 1px solid #38bdf8;
+    box-shadow: 0 0 12px rgba(56, 189, 248, .28);
+}
+.theme-option.active {
+    border-color: var(--blue);
+    background: #eff6ff;
+    box-shadow: 0 4px 14px rgba(40, 109, 168, .15);
+}
+.theme-divider {
+    border: 0;
+    border-top: 1px solid #e2e8f0;
+    margin: 18px 0;
+}
+
+/* ---------- Profile page extras ---------- */
+.account-header p.muted { margin: 2px 0 10px; }
+.image-preview.avatar-preview { width: 84px; height: 84px; border-radius: 50%; }

@@ -13,10 +13,16 @@ $faviconSvg = rawurlencode($brandSvgRaw);
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title><?= clean($pageTitle) ?> | Lost & Found</title>
+<title><?= clean($pageTitle) ?> | Lost &amp; Found</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<?= $faviconSvg ?>">
-<link rel="stylesheet" href="css/style.css">
-<script src="js/script.js" defer></script>
+<?php foreach (["base", "layout", "components", "forms", "home", "items", "auth", "profile", "dashboard", "animations", "dark-theme", "responsive"] as $cssFile): ?>
+<link rel="stylesheet" href="css/<?= $cssFile ?>.css">
+<?php endforeach; ?>
+<script src="js/main.js" defer></script>
+<script src="js/validation.js" defer></script>
+<?php foreach (($extraScripts ?? []) as $scriptFile): ?>
+<script src="js/<?= clean($scriptFile) ?>.js" defer></script>
+<?php endforeach; ?>
 </head>
 <body class="<?= $themeClass ?>">
 <header class="site-header">
@@ -33,19 +39,22 @@ $faviconSvg = rawurlencode($brandSvgRaw);
                 </linearGradient>
             </defs>
             <rect width="64" height="64" rx="16" fill="url(#navBgG)"/>
-            <!-- قبعة التخرج -->
+            <!-- graduation cap -->
             <polygon points="32,9 53,18 32,27 11,18" fill="#f8fafc"/>
             <path d="M20,22.5 L20,28.5 C20,31.5 44,31.5 44,28.5 L44,22.5 L32,27.5 Z" fill="#cbd5e1"/>
             <line x1="50" y1="19.5" x2="50" y2="28" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round"/>
             <circle cx="50" cy="29.5" r="2.2" fill="#fbbf24"/>
-            <!-- عدسة البحث -->
+            <!-- search lens -->
             <circle cx="29" cy="41" r="10.5" fill="none" stroke="url(#navLensG)" stroke-width="4.8"/>
             <circle cx="29" cy="41" r="5" fill="#38bdf8" fill-opacity="0.2"/>
             <line x1="37" y1="49" x2="47" y2="57" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
         </svg>
         <span>Lost <span class="amp">&</span> Found</span>
     </a>
-    <nav>
+    <button type="button" class="nav-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav">
+        <span></span><span></span><span></span>
+    </button>
+    <nav id="mainNav">
         <a href="index.php" class="<?= $currentPage === 'index.php' ? 'active' : '' ?>">Home</a>
         <a href="items.php" class="<?= $currentPage === 'items.php' ? 'active' : '' ?>">Browse items</a>
         <a href="dashboard.php" class="<?= $currentPage === 'dashboard.php' ? 'active' : '' ?>">Dashboard</a>
@@ -67,7 +76,18 @@ $faviconSvg = rawurlencode($brandSvgRaw);
 </header>
 <main class="container">
 <?php if ($flash): ?>
-    <div class="alert <?= $flash['type'] === 'success' ? 'alert-success' : 'error' ?>">
-        <?= clean($flash['message']) ?>
+    <div class="flash-wrap">
+        <div class="alert <?= $flash['type'] === 'success' ? 'alert-success' : 'error' ?>" role="alert">
+            <span><?= clean($flash['message']) ?></span>
+            <button type="button" class="flash-close" aria-label="Close message">&times;</button>
+        </div>
+    </div>
+<?php endif; ?>
+<?php if (DEMO_SHOW_OTP && !empty($_SESSION["demo_otp"]) && in_array($currentPage, ["verify.php", "forgot_password.php", "profile.php"], true)): ?>
+    <div class="flash-wrap">
+        <div class="alert alert-info" role="status">
+            <span><b>Demo mode:</b> no Gmail SMTP account is configured, so no email is sent.
+            Your verification code is <b><?= clean($_SESSION["demo_otp"]["code"]) ?></b>.</span>
+        </div>
     </div>
 <?php endif; ?>

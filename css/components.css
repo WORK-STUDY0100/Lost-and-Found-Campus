@@ -1,0 +1,233 @@
+/* =========================================================
+   components.css - reusable pieces: buttons, tags, item cards, alerts, tables, message boxes
+   ========================================================= */
+
+.eyebrow {
+    font-size: 11px;
+    letter-spacing: 2px;
+    font-weight: 800;
+    color: #4386bf;
+    margin: 0 0 9px;
+}
+.btn {
+    display: inline-block;
+    border: 0;
+    border-radius: 7px;
+    background: var(--blue);
+    color: #fff !important;
+    text-decoration: none;
+    padding: 12px 19px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: .2s;
+}
+.btn:hover {
+    background: #1c568a;
+}
+.btn-outline {
+    background: transparent;
+    border: 1px solid #d9e9f7;
+    color: #fff !important;
+}
+.btn-outline:hover {
+    background: #ffffff1a;
+}
+.btn-soft {
+    background: #e2ecf7;
+    color: var(--navy) !important;
+}
+.btn-soft:hover {
+    background: #d0e1f3;
+}
+.btn-danger {
+    background: #dc2626;
+    color: #fff !important;
+}
+.btn-danger:hover {
+    background: #b91c1c;
+}
+.item-card {
+    border: 1px solid #e5ebf1;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #fff;
+    transition: .2s;
+}
+.item-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 10px 28px #172b4515;
+}
+.item-card>img,
+.image-placeholder {
+    width: 100%;
+    height: 185px;
+    object-fit: cover;
+}
+.image-placeholder {
+    display: grid;
+    place-items: center;
+    background: #eaf1f8;
+    color: #7095b8;
+    font-size: 72px;
+}
+.item-body {
+    padding: 17px;
+}
+.item-body h3 {
+    margin: 9px 0 5px;
+    font-size: 19px;
+}
+.item-body p {
+    font-size: 14px;
+    color: var(--muted);
+    min-height: 42px;
+}
+.item-body small {
+    display: block;
+    color: var(--muted);
+    margin: 12px 0;
+    font-size: 12px;
+}
+.tag {
+    display: inline-block;
+    padding: 4px 9px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 800;
+}
+.tag.lost {
+    background: #fff0e8;
+    color: #ad5122;
+}
+.tag.found {
+    background: #e6f6ed;
+    color: #207b4c;
+}
+.tag.returned {
+    background: #e2e8f0;
+    color: #475569;
+}
+.more {
+    display: block;
+    color: var(--blue);
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+}
+.muted {
+    color: var(--muted);
+}
+.error,
+.alert {
+    padding: 12px 15px;
+    border-radius: 7px;
+    margin: 12px 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+.error {
+    background: #ffeded;
+    color: #a52d2d;
+    border: 1px solid #f5c2c2;
+}
+.alert-success {
+    background: #e6f6ed;
+    color: #1b6e42;
+    border: 1px solid #b7e4c7;
+}
+.tiny {
+    font-size: 12px;
+}
+.inline {
+    display: inline-block;
+    margin-left: 8px;
+}
+.box-panel {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 18px;
+    margin-top: 20px;
+}
+.box-panel h3 {
+    margin: 0 0 10px;
+    font-size: 17px;
+}
+.msg-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    padding: 14px;
+    margin-bottom: 12px;
+}
+.msg-card small {
+    color: var(--muted);
+    display: block;
+    margin-bottom: 5px;
+}
+.table-wrap {
+    overflow-x: auto;
+    margin: 15px 0 45px;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+th,
+td {
+    text-align: left;
+    padding: 14px;
+    border-bottom: 1px solid #e6ebf1;
+}
+th {
+    background: #f4f7fa;
+}
+td a {
+    color: var(--blue);
+    font-weight: 700;
+    text-decoration: none;
+}
+.actions {
+    display: flex;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+.actions form {
+    display: inline;
+}
+.mini {
+    border: 0;
+    border-radius: 5px;
+    padding: 7px 11px;
+    background: #e2ecf7;
+    color: #1e4e79;
+    font-weight: 700;
+    font-size: 12px;
+    text-decoration: none;
+    cursor: pointer;
+}
+.mini.delete {
+    background: #ffeded;
+    color: #a52d2d;
+}
+
+/* ---------- Extra component styles ---------- */
+.btn-small { padding: 8px 14px; font-size: 13px; }
+.msg-text { margin: 6px 0 0; }
+.btn:active, .mini:active { transform: scale(.97); }
+.tag-active { background: #e0f2fe; color: #075985; }
+
+/* Link that looks like a small text link but is a <button> (used in forgot password) */
+.link-button {
+    background: none;
+    border: 0;
+    color: var(--blue);
+    cursor: pointer;
+    font-size: 13px;
+    text-decoration: underline;
+}
+
+/* Header row of a card list: title on the left, button on the right */
+.settings-box { margin-bottom: 8px; }
+.settings-box > p { margin: 0 0 8px; font-weight: 700; }

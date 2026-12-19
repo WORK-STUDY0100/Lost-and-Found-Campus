@@ -8,7 +8,7 @@
                 <span>Faculty of Engineering at Shoubra</span>
             </div>
         </div>
-        <p class="footer-copy">Lost & Found Platform · Helping our campus reconnect with lost belongings.</p>
+        <p class="footer-copy">Lost &amp; Found Platform · Helping our campus reconnect with lost belongings.</p>
     </div>
 </footer>
 </body>
